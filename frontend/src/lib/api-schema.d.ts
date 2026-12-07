@@ -469,6 +469,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payments/{public_id}/bank-proof/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["v1_payments_bank_proof_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments/{reference}/": {
         parameters: {
             query?: never;
@@ -496,6 +512,22 @@ export interface paths {
         put?: never;
         /** @description Development-only helper that completes a payment without a gateway. */
         post: operations["v1_payments_sandbox_complete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/bank-proofs/{proof_id}/download/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_payments_bank_proofs_download_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1215,6 +1247,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/frontdesk/bank-transfers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_staff_frontdesk_bank_transfers_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/frontdesk/escalate/": {
         parameters: {
             query?: never;
@@ -1662,6 +1710,41 @@ export interface components {
             fits_guests: boolean;
             from_price: number | null;
         };
+        BankProofUploadRequest: {
+            reference: string;
+            email?: string;
+            phone?: string;
+            note?: string;
+            /** Format: binary */
+            file: string;
+        };
+        BankQueueItem: {
+            /** Format: uuid */
+            payment_public_id: string;
+            payment_reference: string;
+            booking_reference: string;
+            guest_name: string;
+            phone: string;
+            amount: number;
+            currency: string;
+            provider_reference: string;
+            status: string;
+            requires_review: boolean;
+            review_reason: string;
+            /** Format: date-time */
+            hold_expires_at: string | null;
+            seconds_left: number | null;
+            overdue: boolean;
+            proof_count: number;
+            /** Format: date-time */
+            latest_proof_at: string | null;
+            target_minutes: number;
+        };
+        BankQueueResponse: {
+            /** Format: date-time */
+            generated_at: string;
+            items: components["schemas"]["BankQueueItem"][];
+        };
         BlogPost: {
             slug: string;
             title_en: string;
@@ -1775,14 +1858,20 @@ export interface components {
             /** Format: double */
             readonly accommodation_total: number;
             /** Format: double */
+            readonly extra_guest_total: number;
+            /** Format: double */
             readonly meal_total: number;
             /** Format: double */
             readonly discount_total: number;
             /** Format: double */
             readonly total: number;
+            readonly tax_total: number;
+            readonly tax_included: boolean;
             price_breakdown?: unknown;
+            readonly breakdown_lines: components["schemas"]["BreakdownLine"][];
             /** Format: int64 */
             cancellation_cutoff_hours?: number;
+            readonly cancellation_policy: components["schemas"]["CancellationPolicy"];
             /** Format: date-time */
             free_cancellation_until?: string | null;
             /** Format: date-time */
@@ -1801,8 +1890,26 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
+        BreakdownLine: {
+            code: string;
+            description_en: string;
+            description_sw: string;
+            detail_en: string;
+            detail_sw: string;
+            quantity: number;
+            nights: number;
+            guests: number;
+            unit_amount: number | null;
+            amount: number;
+            is_deduction: boolean;
+        };
         CancelBookingRequest: {
             reason?: string;
+        };
+        CancellationPolicy: {
+            cutoff_hours: number;
+            summary_en: string;
+            summary_sw: string;
         };
         /** @description Minimal guest-safe view for hosted-checkout return/cancel pages. */
         CardPaymentStatus: {
@@ -2038,6 +2145,8 @@ export interface components {
             entity_type: components["schemas"]["EntityTypeEnum"];
             entity_id: number;
             action: components["schemas"]["DeskActionRequestActionEnum"];
+            bank_reference?: string;
+            amount?: number;
         };
         /**
          * @description * `booking` - Room booking
@@ -3009,6 +3118,10 @@ export interface components {
             bank_account_number?: string;
             bank_branch?: string;
             bank_swift?: string;
+            /** @description Guest-facing English bank transfer instructions. */
+            bank_instructions_en?: string;
+            /** @description Guest-facing Kiswahili bank transfer instructions. */
+            bank_instructions_sw?: string;
             /** @description When false, unverified claims (best-rate, airport ride, etc.) are hidden. */
             claims_verified?: boolean;
             google_reviews_enabled?: boolean;
@@ -3044,6 +3157,8 @@ export interface components {
         };
         Payment: {
             reference: string;
+            /** Format: uuid */
+            readonly public_id: string;
             purpose: components["schemas"]["PurposeEnum"];
             purpose_display: string;
             provider: components["schemas"]["ProviderEnum"];
@@ -3066,6 +3181,7 @@ export interface components {
             paid_at?: string | null;
             /** Format: date-time */
             readonly created_at: string;
+            readonly booking_reference: string | null;
             readonly instructions: {
                 [key: string]: unknown;
             };
@@ -3194,6 +3310,7 @@ export interface components {
             currency?: string;
             timezone?: string;
             readonly cancellation_cutoff_hours: number;
+            readonly cancellation_policy: components["schemas"]["CancellationPolicy"];
             /** Format: int64 */
             hold_ttl_minutes?: number;
             /** Format: int64 */
@@ -3230,6 +3347,10 @@ export interface components {
             bank_account_number?: string;
             bank_branch?: string;
             bank_swift?: string;
+            /** @description Guest-facing English bank transfer instructions. */
+            bank_instructions_en?: string;
+            /** @description Guest-facing Kiswahili bank transfer instructions. */
+            bank_instructions_sw?: string;
             /** @description When false, unverified claims (best-rate, airport ride, etc.) are hidden. */
             claims_verified?: boolean;
             google_reviews_enabled?: boolean;
@@ -3298,7 +3419,9 @@ export interface components {
             nights: number;
             currency: string;
             nightly_rates: components["schemas"]["NightlyRate"][];
+            room_base_total: number;
             accommodation_total: number;
+            extra_guest_total: number;
             meal_total: number;
             /** Format: double */
             discount_percent: number;
@@ -3308,7 +3431,9 @@ export interface components {
             /** Format: double */
             tax_rate_percent: number;
             total: number;
+            breakdown_lines: components["schemas"]["BreakdownLine"][];
             cancellation_cutoff_hours: number;
+            cancellation_policy: components["schemas"]["CancellationPolicy"];
             /** Format: date-time */
             free_cancellation_until: string | null;
             available_rooms: number;
@@ -3397,11 +3522,13 @@ export interface components {
          * @description * `director` - Director
          *     * `data_manager` - Data manager
          *     * `front_desk` - Front desk
+         *     * `cashier` - Cashier
+         *     * `finance` - Finance
          *     * `marketing` - Marketing
          *     * `ict_admin` - ICT admin
          * @enum {string}
          */
-        RoleEnum: "director" | "data_manager" | "front_desk" | "marketing" | "ict_admin";
+        RoleEnum: "director" | "data_manager" | "front_desk" | "cashier" | "finance" | "marketing" | "ict_admin";
         RoomBlock: {
             readonly id: number;
             room_type: string;
@@ -3649,14 +3776,20 @@ export interface components {
             /** Format: double */
             readonly accommodation_total: number;
             /** Format: double */
+            readonly extra_guest_total: number;
+            /** Format: double */
             readonly meal_total: number;
             /** Format: double */
             readonly discount_total: number;
             /** Format: double */
             readonly total: number;
+            readonly tax_total: number;
+            readonly tax_included: boolean;
             price_breakdown?: unknown;
+            readonly breakdown_lines: components["schemas"]["BreakdownLine"][];
             /** Format: int64 */
             cancellation_cutoff_hours?: number;
+            readonly cancellation_policy: components["schemas"]["CancellationPolicy"];
             /** Format: date-time */
             free_cancellation_until?: string | null;
             /** Format: date-time */
@@ -3735,6 +3868,10 @@ export interface components {
             bank_account_number?: string;
             bank_branch?: string;
             bank_swift?: string;
+            /** @description Guest-facing English bank transfer instructions. */
+            bank_instructions_en?: string;
+            /** @description Guest-facing Kiswahili bank transfer instructions. */
+            bank_instructions_sw?: string;
             /** @description When false, unverified claims (best-rate, airport ride, etc.) are hidden. */
             claims_verified?: boolean;
             google_reviews_enabled?: boolean;
@@ -4576,6 +4713,34 @@ export interface operations {
             };
         };
     };
+    v1_payments_bank_proof_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["BankProofUploadRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["BankProofUploadRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     v1_payments_retrieve: {
         parameters: {
             query?: never;
@@ -4621,6 +4786,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Payment"];
                 };
+            };
+        };
+    };
+    v1_payments_bank_proofs_download_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proof_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6370,6 +6555,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityResponse"];
+                };
+            };
+        };
+    };
+    v1_staff_frontdesk_bank_transfers_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankQueueResponse"];
                 };
             };
         };

@@ -5,7 +5,12 @@ from datetime import date
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.common.serializers import KesField, PublicFormSerializer
+from apps.common.policies import cancellation_policy_payload
+from apps.common.serializers import (
+    CancellationPolicySerializer,
+    KesField,
+    PublicFormSerializer,
+)
 from apps.common.utils import normalise_kenyan_phone
 from apps.rates.models import MealPlan
 from apps.rooms.models import RoomType
@@ -35,6 +40,20 @@ class NightlyRateSerializer(serializers.Serializer):
     season = serializers.CharField()
 
 
+class BreakdownLineSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    description_en = serializers.CharField()
+    description_sw = serializers.CharField()
+    detail_en = serializers.CharField()
+    detail_sw = serializers.CharField()
+    quantity = serializers.IntegerField()
+    nights = serializers.IntegerField()
+    guests = serializers.IntegerField()
+    unit_amount = serializers.IntegerField(allow_null=True)
+    amount = serializers.IntegerField()
+    is_deduction = serializers.BooleanField()
+
+
 class QuoteResponseSerializer(serializers.Serializer):
     room_type = serializers.CharField()
     room_type_name = serializers.CharField()
@@ -46,7 +65,9 @@ class QuoteResponseSerializer(serializers.Serializer):
     nights = serializers.IntegerField()
     currency = serializers.CharField()
     nightly_rates = NightlyRateSerializer(many=True)
+    room_base_total = serializers.IntegerField()
     accommodation_total = serializers.IntegerField()
+    extra_guest_total = serializers.IntegerField()
     meal_total = serializers.IntegerField()
     discount_percent = serializers.FloatField()
     discount_total = serializers.IntegerField()
@@ -54,7 +75,9 @@ class QuoteResponseSerializer(serializers.Serializer):
     tax_included = serializers.BooleanField()
     tax_rate_percent = serializers.FloatField()
     total = serializers.IntegerField()
+    breakdown_lines = BreakdownLineSerializer(many=True)
     cancellation_cutoff_hours = serializers.IntegerField()
+    cancellation_policy = CancellationPolicySerializer()
     free_cancellation_until = serializers.DateTimeField(allow_null=True)
     available_rooms = serializers.IntegerField()
 
@@ -124,9 +147,14 @@ class BookingPublicSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source="get_status_display")
     guest_name = serializers.CharField()
     accommodation_total = KesField(read_only=True)
+    extra_guest_total = KesField(read_only=True)
     meal_total = KesField(read_only=True)
     discount_total = KesField(read_only=True)
     total = KesField(read_only=True)
+    tax_total = serializers.SerializerMethodField()
+    tax_included = serializers.SerializerMethodField()
+    breakdown_lines = serializers.SerializerMethodField()
+    cancellation_policy = serializers.SerializerMethodField()
     can_cancel = serializers.BooleanField()
     latest_payment = serializers.SerializerMethodField()
     status_events = BookingStatusEventSerializer(many=True, read_only=True)
@@ -157,11 +185,16 @@ class BookingPublicSerializer(serializers.ModelSerializer):
             "language",
             "currency",
             "accommodation_total",
+            "extra_guest_total",
             "meal_total",
             "discount_total",
             "total",
+            "tax_total",
+            "tax_included",
             "price_breakdown",
+            "breakdown_lines",
             "cancellation_cutoff_hours",
+            "cancellation_policy",
             "free_cancellation_until",
             "hold_expires_at",
             "can_cancel",
@@ -178,6 +211,22 @@ class BookingPublicSerializer(serializers.ModelSerializer):
         from apps.payments.serializers import payment_summary
 
         return payment_summary(payment)
+
+    @extend_schema_field(BreakdownLineSerializer(many=True))
+    def get_breakdown_lines(self, obj):
+        return (obj.price_breakdown or {}).get("breakdown_lines", [])
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_tax_total(self, obj):
+        return (obj.price_breakdown or {}).get("tax_total", 0)
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_tax_included(self, obj):
+        return bool((obj.price_breakdown or {}).get("tax_included", True))
+
+    @extend_schema_field(CancellationPolicySerializer)
+    def get_cancellation_policy(self, obj):
+        return cancellation_policy_payload(obj.cancellation_cutoff_hours)
 
 
 class BookingCreateResponseSerializer(serializers.Serializer):

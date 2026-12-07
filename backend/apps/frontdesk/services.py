@@ -384,7 +384,9 @@ def _handle_bank_amount_mismatch(*, booking: Booking, actor, bank_reference: str
             "received_amount": str(received_amount),
         },
     )
-    raise BankAmountMismatch("Amount does not match this booking. The payment was sent to the review queue.")
+    raise ActionError(
+        "Amount does not match this booking. The payment was sent to the review queue."
+    )
 
 
 def apply_action(

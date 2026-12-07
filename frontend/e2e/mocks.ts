@@ -95,7 +95,7 @@ function paymentFixture(
     provider_display:
       provider === 'mpesa' ? 'M-Pesa' : provider === 'card' ? 'Card' : 'Bank transfer',
     status,
-    amount: 40800,
+    amount: 17000,
     currency: 'KES',
     phone: '+254712345678',
     provider_reference: '',
@@ -152,12 +152,23 @@ function bookingFixture(status: string, paymentStatus: PaymentStatus) {
     notes: '',
     language: 'en',
     currency: 'KES',
-    accommodation_total: 36000,
-    meal_total: 4800,
+    room_base_total: 12000,
+    accommodation_total: 14000,
+    extra_guest_total: 3000,
+    meal_total: 0,
     discount_total: 0,
     tax_total: 0,
-    total: 40800,
+    tax_included: true,
+    total: 17000,
+    breakdown_lines: quoteBreakdown(),
     cancellation_cutoff_hours: 48,
+    cancellation_policy: {
+      cutoff_hours: 48,
+      summary_en:
+        'Free cancellation until 48 hours before check-in. Within 48 hours with notice: 50% refund. No-show: no refund.',
+      summary_sw:
+        'Kughairi bila malipo hadi saa 48 kabla ya kuingia. Ndani ya saa 48 ukiwajulisha: 50% hurejeshwa. Usipofika: hakuna kurejeshewa.',
+    },
     free_cancellation_until: isoFromNow(5),
     hold_expires_at: isoFromNow(1),
     can_cancel: status !== 'cancelled',
@@ -165,6 +176,41 @@ function bookingFixture(status: string, paymentStatus: PaymentStatus) {
     latest_payment: paymentSummaryFixture(paymentStatus),
     status_events: [],
   };
+}
+
+function quoteBreakdown(guests = 2) {
+  const extraGuests = Math.max(0, guests - 1);
+  const lines = [
+    {
+      code: 'board',
+      description_en: 'Superior Room, Bed & breakfast',
+      description_sw: 'Chumba cha Superior, Chumba na kifungua kinywa',
+      detail_en: '2 nights × KES 7,000',
+      detail_sw: 'usiku 2 × KES 7,000',
+      quantity: 2,
+      nights: 2,
+      guests: 0,
+      unit_amount: 7000,
+      amount: 14000,
+      is_deduction: false,
+    },
+  ];
+  if (extraGuests > 0) {
+    lines.push({
+      code: 'extra_guest',
+      description_en: 'Extra guest',
+      description_sw: 'Mgeni wa ziada',
+      detail_en: `${extraGuests} guests × 2 nights × KES 1,500`,
+      detail_sw: `mgeni ${extraGuests} × usiku 2 × KES 1,500`,
+      quantity: extraGuests * 2,
+      nights: 2,
+      guests: extraGuests,
+      unit_amount: 1500,
+      amount: extraGuests * 2 * 1500,
+      is_deduction: false,
+    });
+  }
+  return lines;
 }
 
 function quoteFixture(body: Record<string, unknown>) {
@@ -182,18 +228,28 @@ function quoteFixture(body: Record<string, unknown>) {
     nights: 2,
     currency: 'KES',
     nightly_rates: [
-      { date: checkin, rate: 18000, rate_name: 'Flexible' },
-      { date: checkout, rate: 18000, rate_name: 'Flexible' },
+      { date: checkin, rate: 6000, rate_name: 'Flexible' },
+      { date: checkout, rate: 6000, rate_name: 'Flexible' },
     ],
-    accommodation_total: 36000,
-    meal_total: 2400 * guests,
+    room_base_total: 12000,
+    accommodation_total: 14000,
+    extra_guest_total: 1500 * Math.max(0, guests - 1) * 2,
+    meal_total: 0,
     discount_percent: 0,
     discount_total: 0,
     tax_total: 0,
     tax_included: true,
     tax_rate_percent: 0,
-    total: 36000 + 2400 * guests,
+    total: 14000 + 1500 * Math.max(0, guests - 1) * 2,
+    breakdown_lines: quoteBreakdown(guests),
     cancellation_cutoff_hours: 48,
+    cancellation_policy: {
+      cutoff_hours: 48,
+      summary_en:
+        'Free cancellation until 48 hours before check-in. Within 48 hours with notice: 50% refund. No-show: no refund.',
+      summary_sw:
+        'Kughairi bila malipo hadi saa 48 kabla ya kuingia. Ndani ya saa 48 ukiwajulisha: 50% hurejeshwa. Usipofika: hakuna kurejeshewa.',
+    },
     free_cancellation_until: isoFromNow(5),
     available_rooms: 4,
   };
@@ -239,7 +295,7 @@ function queueFixture(newBookingCount: number) {
         guest_name: 'Asha Njoroge',
         phone: '+254712345678',
         summary: 'Two-night stay awaiting confirmation',
-        amount: 40800,
+        amount: 17000,
         status: 'pending_confirmation',
         payment_status: 'succeeded',
         created_at: isoFromNow(-0.02),
@@ -626,7 +682,7 @@ export async function installApiMocks(
             provider_display: 'M-Pesa',
             status: 'succeeded',
             status_display: 'Payment received',
-            amount: 40800,
+            amount: 17000,
             currency: 'KES',
             phone: '+254712345678',
             provider_reference: '',
@@ -636,7 +692,7 @@ export async function installApiMocks(
           },
         ],
         count: 1,
-        total_amount: 40800,
+        total_amount: 17000,
       });
       return;
     }

@@ -17,6 +17,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.common.models import HotelSetting
+from apps.common.policies import cancellation_policy
 from apps.content.models import BlogPost, Offer, Review
 from apps.facilities.models import MenuItem
 from apps.content.models import PolicyPage
@@ -511,13 +512,20 @@ class Command(BaseCommand):
             )
 
         for item in POLICY_PAGES:
+            body_en = item["body_en"]
+            body_sw = item["body_sw"]
+            if item["slug"] == "cancellation":
+                # Keep the public policy page in step with the editable cutoff.
+                cutoff = settings_obj.cancellation_cutoff_hours
+                body_en = cancellation_policy(cutoff, "en")["body"]
+                body_sw = cancellation_policy(cutoff, "sw")["body"]
             PolicyPage.objects.update_or_create(
                 slug=item["slug"],
                 defaults={
                     "title_en": item["title_en"],
                     "title_sw": item["title_sw"],
-                    "body_en": item["body_en"],
-                    "body_sw": item["body_sw"],
+                    "body_en": body_en,
+                    "body_sw": body_sw,
                     "version": item["version"],
                     "active": True,
                     "needs_confirmation": True,

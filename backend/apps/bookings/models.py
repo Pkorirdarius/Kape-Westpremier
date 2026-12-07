@@ -92,6 +92,9 @@ class Booking(TimeStampedModel):
     accommodation_total = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal("0.00")
     )
+    extra_guest_total = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00")
+    )
     meal_total = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal("0.00")
     )

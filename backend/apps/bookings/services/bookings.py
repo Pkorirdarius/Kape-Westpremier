@@ -6,6 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.common.models import HotelSetting
+from apps.common.policies import cancellation_policy
 from apps.common.utils import (
     hotel_now,
     normalise_kenyan_phone,
@@ -144,6 +145,7 @@ def create_booking(
         status=BookingStatus.HELD,
         source=source,
         accommodation_total=quote.accommodation_total,
+        extra_guest_total=quote.extra_guest_total,
         meal_total=quote.meal_total,
         discount_total=quote.discount_total,
         total=quote.total,
@@ -224,9 +226,12 @@ def cancel_booking(
         raise CancellationError("This booking is no longer active.")
     if booking.status == BookingStatus.CONFIRMED:
         if not booking.free_cancellation_until or hotel_now() > booking.free_cancellation_until:
+            policy = cancellation_policy(
+                booking.cancellation_cutoff_hours, booking.language
+            )
             raise CancellationError(
-                "The free cancellation deadline has passed. Contact the front desk: "
-                "with communication, a 50% refund of the total amount paid applies."
+                "The free cancellation deadline has passed. Contact the front desk. "
+                + policy["summary"]
             )
     return transition_booking(
         booking,

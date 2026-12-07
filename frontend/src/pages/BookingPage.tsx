@@ -5,6 +5,7 @@ import { HoneypotField } from '../components/HoneypotField';
 import { usePageMeta } from '../components/Page';
 import { useToast } from '../components/ToastProvider';
 import { HOTEL, addressText, whatsappHref } from '../config/hotel';
+import { SHOW_TAX_INCLUDED_LABEL } from '../config/prices';
 import { useI18n } from '../i18n-context';
 import type { Booking, Payment, PaymentInitiateResponse, Quote } from '../lib/api/types';
 import { useFormGuard } from '../lib/forms/useFormGuard';
@@ -326,18 +327,36 @@ export function BookingPage() {
   const meal =
     visibleMealPlans.find((item) => item.id === form.mealId) ?? visibleMealPlans[1];
   const nights = Math.max(0, nightsBetween(form.checkin, form.checkout));
-  const roomTotal = activeQuote?.accommodation_total ?? room.price * nights;
-  const mealTotal =
-    activeQuote?.meal_total ??
-    (meal.supplement + meal.extraPerson * Math.max(0, form.guests - 1)) * nights;
-  const discountTotal = activeQuote?.discount_total ?? 0;
-  const taxTotal = activeQuote?.tax_total ?? 0;
-  const taxIncluded = activeQuote?.tax_included ?? true;
-  const total = activeQuote?.total ?? roomTotal + mealTotal;
-  const cutoffHours = activeQuote?.cancellation_cutoff_hours ?? 24;
+  // The server is the only source of prices. These lines and the total are
+  // rendered exactly as returned by the quote/booking API; the browser never
+  // multiplies a rate by nights or guests.
+  const quoteLines = booking?.breakdown_lines ?? activeQuote?.breakdown_lines ?? [];
+  const total = booking?.total ?? activeQuote?.total ?? null;
+  const hasTotal = total !== null;
+  const taxIncluded = activeQuote?.tax_included ?? booking?.tax_included ?? false;
+  const cutoffHours =
+    activeQuote?.cancellation_cutoff_hours ??
+    booking?.cancellation_cutoff_hours ??
+    settingsQuery.data?.cancellation_cutoff_hours ??
+    24;
+  const cancellationPolicy =
+    activeQuote?.cancellation_policy ??
+    booking?.cancellation_policy ??
+    settingsQuery.data?.cancellation_policy;
+  const cancellationNotice = cancellationPolicy
+    ? language === 'sw'
+      ? cancellationPolicy.summary_sw
+      : cancellationPolicy.summary_en
+    : `${t('summary.freeCancelHours', { hours: cutoffHours })} ${t('summary.cancellationTerms', { hours: cutoffHours })}`;
   const reference = booking?.reference ?? '';
   const nightLabel = nights === 1 ? t('common.night') : t('common.nights');
   const money = (amount: number) => `KES ${formatMoney(amount)}`;
+  const moneyOrDash = (amount: number | null | undefined) =>
+    amount == null ? '—' : money(amount);
+  const lineLabel = (line: Quote['breakdown_lines'][number]) =>
+    language === 'sw' ? line.description_sw : line.description_en;
+  const lineDetail = (line: Quote['breakdown_lines'][number]) =>
+    language === 'sw' ? line.detail_sw : line.detail_en;
 
   const bankSource = (payment?.instructions ??
     paymentMethodsQuery.data?.bank ??
@@ -925,10 +944,7 @@ export function BookingPage() {
                     <div>
                       <p className="text-[13px] font-bold text-forest">{t('common.freeCancellation')}</p>
                       <p className="mt-1 text-[12px] leading-relaxed text-muted">
-                        {t('summary.freeCancel')}
-                      </p>
-                      <p className="mt-1 text-[11px] leading-relaxed text-muted">
-                        {t('summary.cancellationTerms')}
+                        {cancellationNotice}
                       </p>
                     </div>
                   </div>
@@ -1408,7 +1424,9 @@ export function BookingPage() {
                           ? t('common.sending')
                           : form.payment === 'bank'
                             ? t('payment.reserveBank')
-                            : `${t('payment.payNow')} · ${money(total)}`}
+                            : total !== null
+                              ? `${t('payment.payNow')} · ${money(total)}`
+                              : t('payment.payNow')}
                       </span>
                       <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                         lock
@@ -1511,7 +1529,7 @@ export function BookingPage() {
                             {t('payment.amountDue')}
                           </p>
                           <p className="mt-1 text-xl font-bold text-forest">
-                            {money(confirmedTotal)}
+                            {moneyOrDash(confirmedTotal)}
                           </p>
                         </div>
                         <span className="inline-flex items-center gap-2 rounded-full bg-gold-pale px-3 py-1.5 text-[11px] font-semibold text-gold-deep">
@@ -1566,7 +1584,7 @@ export function BookingPage() {
                         {payment?.failure_message || t('payment.failedText')}
                       </p>
                       <p className="mt-3 text-[12px] font-semibold text-forest">
-                        {t('payment.amountDue')}: {money(confirmedTotal)}
+                        {t('payment.amountDue')}: {moneyOrDash(confirmedTotal)}
                       </p>
                     </div>
                   ) : null}
@@ -1663,7 +1681,7 @@ export function BookingPage() {
                         label: 'booking.guests',
                         value: `${confirmedGuests} ${t('common.guests').toLowerCase()} · ${confirmedNights} ${nightLabel}`,
                       },
-                      { label: 'summary.total', value: money(confirmedTotal) },
+                      { label: 'summary.total', value: moneyOrDash(confirmedTotal) },
                     ].map((item) => (
                       <div key={item.label}>
                         <dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">
@@ -1738,38 +1756,62 @@ export function BookingPage() {
                 </div>
               </div>
               <div className="p-5">
+                {quoteLines.length === 0 ? (
+                  <p className="mb-3 text-[12px] leading-relaxed text-muted">
+                    {t('summary.priceOnContinue')}
+                  </p>
+                ) : null}
                 <dl className="space-y-2.5 text-[13px]">
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted">{t('summary.roomTotal')}</dt>
-                    <dd className="font-semibold text-forest">{money(roomTotal)}</dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted">{t('summary.mealTotal')}</dt>
-                    <dd className="font-semibold text-forest">
-                      {mealTotal === 0 ? t('meal.included') : money(mealTotal)}
-                    </dd>
-                  </div>
-                  {discountTotal > 0 ? (
+                  {quoteLines.map((line) => (
+                    <div
+                      key={line.code}
+                      className="flex items-start justify-between gap-3"
+                    >
+                      <dt className="text-muted">
+                        <span className="block">{lineLabel(line)}</span>
+                        <span className="mt-0.5 block text-[11px] text-muted/80">
+                          {lineDetail(line)}
+                        </span>
+                      </dt>
+                      <dd className="shrink-0 font-semibold text-forest">
+                        {line.is_deduction
+                          ? `− ${money(line.amount)}`
+                          : money(line.amount)}
+                      </dd>
+                    </div>
+                  ))}
+                  {SHOW_TAX_INCLUDED_LABEL && taxIncluded ? (
                     <div className="flex items-center justify-between gap-3">
-                      <dt className="text-muted">{t('summary.discount')}</dt>
-                      <dd className="font-semibold text-forest">− {money(discountTotal)}</dd>
+                      <dt className="text-muted">{t('summary.taxes')}</dt>
+                      <dd className="font-semibold text-forest">
+                        {t('summary.included')}
+                      </dd>
                     </div>
                   ) : null}
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted">{t('summary.taxes')}</dt>
-                    <dd className="font-semibold text-forest">
-                      {taxIncluded ? t('summary.included') : money(taxTotal)}
-                    </dd>
-                  </div>
                   <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
                     <dt className="text-sm font-bold text-forest">{t('summary.total')}</dt>
-                    <dd className="text-lg font-bold text-forest">{money(total)}</dd>
+                    <dd className="text-lg font-bold text-forest">
+                      {moneyOrDash(total)}
+                    </dd>
                   </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted">{t('summary.deposit')}</dt>
-                    <dd className="font-semibold text-forest">{money(total)}</dd>
-                  </div>
+                  {hasTotal ? (
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-muted">
+                        {form.payment === 'bank'
+                          ? t('summary.dueByBankTransfer')
+                          : t('summary.payableToday')}
+                      </dt>
+                      <dd className="font-semibold text-forest">
+                        {money(total)}
+                      </dd>
+                    </div>
+                  ) : null}
                 </dl>
+                {form.payment === 'bank' && hasTotal ? (
+                  <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                    {t('summary.bankNoChargeToday')}
+                  </p>
+                ) : null}
                 {quoteError ? (
                   <div
                     role="alert"
@@ -1782,9 +1824,7 @@ export function BookingPage() {
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                     event_available
                   </span>
-                  <span>
-                    {t('summary.freeCancelHours', { hours: cutoffHours })} {t('summary.cancellationTerms')}
-                  </span>
+                  <span>{cancellationNotice}</span>
                 </div>
                 <p className="mt-4 text-[11px] leading-relaxed text-muted">{t('summary.help')}</p>
                 <span className="sr-only">{HOTEL.contact.email}</span>
@@ -1807,7 +1847,9 @@ export function BookingPage() {
               <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-muted">
                 {t('summary.total')}
               </span>
-              <span className="block text-lg font-bold text-forest">{money(total)}</span>
+              <span className="block text-lg font-bold text-forest">
+                {moneyOrDash(total)}
+              </span>
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-forest-50 px-3 py-2 text-[12px] font-semibold text-forest">
               <span>{t('summary.details')}</span>
@@ -1818,28 +1860,41 @@ export function BookingPage() {
           </button>
           {mobileSummaryOpen ? (
             <div id="mobile-summary-details" className="pt-3">
+              {quoteLines.length === 0 ? (
+                <p className="mb-2 border-t border-line pt-3 text-[12px] leading-relaxed text-muted">
+                  {t('summary.priceOnContinue')}
+                </p>
+              ) : null}
               <dl className="space-y-1.5 border-t border-line pt-3 text-[12px]">
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted">{t('summary.roomTotal')}</dt>
-                  <dd className="font-semibold text-forest">{money(roomTotal)}</dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted">{t('summary.mealTotal')}</dt>
-                  <dd className="font-semibold text-forest">
-                    {mealTotal === 0 ? t('meal.included') : money(mealTotal)}
-                  </dd>
-                </div>
-                {discountTotal > 0 ? (
+                {quoteLines.map((line) => (
+                  <div
+                    key={line.code}
+                    className="flex items-start justify-between gap-3"
+                  >
+                    <dt className="text-muted">
+                      <span className="block">{lineLabel(line)}</span>
+                      <span className="block text-[11px] text-muted/80">
+                        {lineDetail(line)}
+                      </span>
+                    </dt>
+                    <dd className="shrink-0 font-semibold text-forest">
+                      {line.is_deduction
+                        ? `− ${money(line.amount)}`
+                        : money(line.amount)}
+                    </dd>
+                  </div>
+                ))}
+                {SHOW_TAX_INCLUDED_LABEL && taxIncluded ? (
                   <div className="flex justify-between gap-3">
-                    <dt className="text-muted">{t('summary.discount')}</dt>
-                    <dd className="font-semibold text-forest">− {money(discountTotal)}</dd>
+                    <dt className="text-muted">{t('summary.taxes')}</dt>
+                    <dd className="font-semibold text-forest">
+                      {t('summary.included')}
+                    </dd>
                   </div>
                 ) : null}
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted">{t('summary.taxes')}</dt>
-                  <dd className="font-semibold text-forest">
-                    {taxIncluded ? t('summary.included') : money(taxTotal)}
-                  </dd>
+                <div className="flex justify-between gap-3 border-t border-line pt-2">
+                  <dt className="font-bold text-forest">{t('summary.total')}</dt>
+                  <dd className="font-bold text-forest">{moneyOrDash(total)}</dd>
                 </div>
               </dl>
               {quoteError ? (
