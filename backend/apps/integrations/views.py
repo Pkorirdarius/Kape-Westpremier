@@ -14,7 +14,12 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import CanExportGuestData
 from apps.common.utils import hotel_today
-from apps.frontdesk.reports import occupancy_report, overview, payment_report
+from apps.frontdesk.reports import (
+    occupancy_report,
+    overview,
+    payment_report,
+    payment_report_groups,
+)
 from apps.integrations.hotelplus import get_adapter
 from apps.payments.models import Payment
 
@@ -69,10 +74,24 @@ class PaymentReportRowSerializer(serializers.Serializer):
     paid_at = serializers.DateTimeField(allow_null=True)
 
 
+class PaymentReportGroupSerializer(serializers.Serializer):
+    provider = serializers.CharField()
+    provider_display = serializers.CharField()
+    status = serializers.CharField()
+    status_display = serializers.CharField()
+    count = serializers.IntegerField()
+    amount = serializers.IntegerField()
+    settled_amount = serializers.IntegerField()
+    currency = serializers.CharField()
+
+
 class PaymentReportResponseSerializer(serializers.Serializer):
     results = PaymentReportRowSerializer(many=True)
+    groups = PaymentReportGroupSerializer(many=True)
     count = serializers.IntegerField()
     total_amount = serializers.IntegerField()
+    start = serializers.DateField()
+    end = serializers.DateField()
 
 
 def _parse_day(raw: str | None, default=None) -> date:
@@ -126,6 +145,7 @@ class PaymentReportView(APIView):
         parameters=[
             OpenApiParameter("start", str, required=False),
             OpenApiParameter("end", str, required=False),
+            OpenApiParameter("preset", str, required=False),
             OpenApiParameter("provider", str, required=False),
             OpenApiParameter("status", str, required=False),
             OpenApiParameter("format", str, required=False),
@@ -136,10 +156,16 @@ class PaymentReportView(APIView):
         },
     )
     def get(self, request):
+        preset = (request.query_params.get("preset") or "").strip().lower()
         end = _parse_day(request.query_params.get("end"))
-        start = _parse_day(
-            request.query_params.get("start"), default=end - timedelta(days=29)
-        )
+        if preset == "shift":
+            start = end
+        elif preset == "month":
+            start = end.replace(day=1)
+        else:
+            start = _parse_day(
+                request.query_params.get("start"), default=end - timedelta(days=29)
+            )
         if end < start:
             raise ValidationError({"end": "End date must not be before start."})
         if (end - start).days > 366:
@@ -167,13 +193,17 @@ class PaymentReportView(APIView):
             for row in rows
             if row["status"] == Payment.Status.SUCCEEDED
         )
+        groups = payment_report_groups(rows)
 
         if fmt == "json":
             return Response(
                 {
                     "results": rows,
+                    "groups": groups,
                     "count": len(rows),
                     "total_amount": total_amount,
+                    "start": start,
+                    "end": end,
                 }
             )
 
@@ -212,6 +242,29 @@ class PaymentReportView(APIView):
                     "yes" if row["requires_review"] else "no",
                     _csv_safe(row["created_at"]),
                     _csv_safe(row["paid_at"]),
+                ]
+            )
+        writer.writerow([])
+        writer.writerow(["GROUPED BY METHOD AND STATUS"])
+        writer.writerow(
+            [
+                "Method",
+                "Status",
+                "Attempts",
+                "Amount (KES)",
+                "Settled amount (KES)",
+                "Currency",
+            ]
+        )
+        for group in groups:
+            writer.writerow(
+                [
+                    _csv_safe(group["provider_display"]),
+                    _csv_safe(group["status_display"]),
+                    group["count"],
+                    group["amount"],
+                    group["settled_amount"],
+                    _csv_safe(group["currency"]),
                 ]
             )
         writer.writerow([])

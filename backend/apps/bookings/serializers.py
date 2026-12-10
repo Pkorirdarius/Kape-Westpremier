@@ -155,6 +155,7 @@ class BookingPublicSerializer(serializers.ModelSerializer):
     tax_included = serializers.SerializerMethodField()
     breakdown_lines = serializers.SerializerMethodField()
     cancellation_policy = serializers.SerializerMethodField()
+    invoice = serializers.SerializerMethodField()
     can_cancel = serializers.BooleanField()
     latest_payment = serializers.SerializerMethodField()
     status_events = BookingStatusEventSerializer(many=True, read_only=True)
@@ -195,6 +196,7 @@ class BookingPublicSerializer(serializers.ModelSerializer):
             "breakdown_lines",
             "cancellation_cutoff_hours",
             "cancellation_policy",
+            "invoice",
             "free_cancellation_until",
             "hold_expires_at",
             "can_cancel",
@@ -227,6 +229,20 @@ class BookingPublicSerializer(serializers.ModelSerializer):
     @extend_schema_field(CancellationPolicySerializer)
     def get_cancellation_policy(self, obj):
         return cancellation_policy_payload(obj.cancellation_cutoff_hours)
+
+    @extend_schema_field(serializers.DictField())
+    def get_invoice(self, obj):
+        # KRA eTIMS is not configured yet. The shape is stable so the receipt
+        # screen can render a placeholder instead of inventing invoice numbers.
+        return {
+            "tax_invoice_number": None,
+            "etims_status": "pending",
+            "etims_note": (
+                "Tax invoice details will appear here once the hotel confirms "
+                "its KRA eTIMS integration."
+            ),
+            "currency": obj.currency,
+        }
 
 
 class BookingCreateResponseSerializer(serializers.Serializer):

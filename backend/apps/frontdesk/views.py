@@ -16,17 +16,16 @@ from apps.common.models import HotelSetting
 
 from .models import DeskAction
 from .services import (
+    NEW_BOOKING_ALERT_MINUTES,
     ActionError,
+    acknowledge_booking_alert,
     apply_action,
     bank_transfer_queue,
     escalate_overdue_items,
     frontdesk_queue,
+    new_booking_alerts,
     recent_activity,
 )
-
-# A booking is "new" for the first ten minutes after it is placed, whether or
-# not the front desk has already acted on it.
-NEW_BOOKING_ALERT_MINUTES = 10
 
 
 class DeskActionRequestSerializer(serializers.Serializer):
@@ -83,7 +82,31 @@ class QueueResponseSerializer(serializers.Serializer):
     undo_seconds = serializers.IntegerField()
     new_booking_count = serializers.IntegerField()
     new_booking_window_minutes = serializers.IntegerField()
+    new_bookings = serializers.ListField(child=serializers.DictField(), required=False)
     items = QueueItemSerializer(many=True)
+
+
+class NewBookingAlertSerializer(serializers.Serializer):
+    booking_id = serializers.IntegerField()
+    reference = serializers.CharField()
+    guest_name = serializers.CharField()
+    phone = serializers.CharField()
+    room_type = serializers.CharField()
+    checkin = serializers.DateField()
+    checkout = serializers.DateField()
+    guests = serializers.IntegerField()
+    nights = serializers.IntegerField()
+    amount = serializers.IntegerField()
+    status = serializers.CharField()
+    created_at = serializers.DateTimeField()
+    deadline_at = serializers.DateTimeField()
+    seconds_remaining = serializers.IntegerField()
+    acknowledged_at = serializers.DateTimeField(allow_null=True)
+    acknowledged_by = serializers.CharField(allow_blank=True)
+
+
+class AcknowledgeAlertRequestSerializer(serializers.Serializer):
+    booking_id = serializers.IntegerField(min_value=1)
 
 
 class ActivityRowSerializer(serializers.Serializer):
@@ -140,10 +163,8 @@ class FrontDeskQueueView(APIView):
         settings_obj = HotelSetting.load()
         items = frontdesk_queue()
         now = timezone.now()
-        new_booking_cutoff = now - timedelta(minutes=NEW_BOOKING_ALERT_MINUTES)
-        new_booking_count = Booking.objects.filter(
-            created_at__gte=new_booking_cutoff
-        ).count()
+        alerts = new_booking_alerts()
+        new_booking_count = sum(1 for alert in alerts if not alert["acknowledged_at"])
         return Response(
             {
                 "generated_at": now.isoformat(),
@@ -152,9 +173,41 @@ class FrontDeskQueueView(APIView):
                 "undo_seconds": settings_obj.frontdesk_undo_seconds,
                 "new_booking_count": new_booking_count,
                 "new_booking_window_minutes": NEW_BOOKING_ALERT_MINUTES,
+                "new_bookings": alerts,
                 "items": items,
             }
         )
+
+
+@extend_schema(tags=["front desk"], request=AcknowledgeAlertRequestSerializer)
+class FrontDeskAcknowledgeAlertView(APIView):
+    permission_classes = [CanAccessFrontDesk]
+
+    @extend_schema(responses=NewBookingAlertSerializer)
+    def post(self, request):
+        serializer = AcknowledgeAlertRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            acknowledge_booking_alert(
+                booking_id=serializer.validated_data["booking_id"],
+                actor=request.user,
+            )
+        except ActionError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        alert = next(
+            (
+                row
+                for row in new_booking_alerts()
+                if row["booking_id"] == serializer.validated_data["booking_id"]
+            ),
+            None,
+        )
+        if alert is None:
+            return Response(
+                {"detail": "That alert has already closed."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(NewBookingAlertSerializer(alert).data)
 
 
 @extend_schema(tags=["front desk"])

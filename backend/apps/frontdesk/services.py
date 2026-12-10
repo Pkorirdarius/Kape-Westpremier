@@ -19,7 +19,11 @@ from apps.facilities.models import (
 from apps.payments.models import Payment, PaymentEvent
 from apps.payments.transitions import record_payment_event, transition
 
-from .models import DeskAction
+from .models import BookingAlertAck, DeskAction
+
+# A booking is "new" for the first ten minutes after it is placed, whether or
+# not the front desk has already acted on it.
+NEW_BOOKING_ALERT_MINUTES = 10
 
 
 class ActionError(ValueError):
@@ -215,6 +219,72 @@ def bank_transfer_queue() -> list[dict]:
             }
         )
     return items
+
+
+def new_booking_alerts() -> list[dict]:
+    """Bookings placed inside the alert window, with acknowledgement state.
+
+    The list is intentionally small (ten minutes of bookings) and is polled by
+    the staff dashboard, so every card can show an independent countdown.
+    """
+
+    now = timezone.now()
+    cutoff = now - timedelta(minutes=NEW_BOOKING_ALERT_MINUTES)
+    bookings = (
+        Booking.objects.filter(created_at__gte=cutoff)
+        .select_related("room_type", "desk_alert_ack", "desk_alert_ack__acknowledged_by")
+        .order_by("-created_at")
+    )
+    rows: list[dict] = []
+    for booking in bookings:
+        deadline = booking.created_at + timedelta(minutes=NEW_BOOKING_ALERT_MINUTES)
+        ack = getattr(booking, "desk_alert_ack", None)
+        actor = ack.acknowledged_by if ack else None
+        rows.append(
+            {
+                "booking_id": booking.pk,
+                "reference": booking.reference,
+                "guest_name": booking.guest_name,
+                "phone": booking.phone,
+                "room_type": booking.room_type.name_en,
+                "checkin": booking.checkin.isoformat(),
+                "checkout": booking.checkout.isoformat(),
+                "guests": booking.guests,
+                "nights": booking.nights,
+                "amount": as_kes_int(booking.total),
+                "status": booking.status,
+                "created_at": booking.created_at.isoformat(),
+                "deadline_at": deadline.isoformat(),
+                "seconds_remaining": max(0, int((deadline - now).total_seconds())),
+                "acknowledged_at": ack.acknowledged_at.isoformat() if ack else None,
+                "acknowledged_by": (
+                    actor.get_full_name() or actor.get_username()
+                    if actor
+                    else ""
+                ),
+            }
+        )
+    return rows
+
+
+def acknowledge_booking_alert(*, booking_id: int, actor) -> BookingAlertAck:
+    booking = Booking.objects.filter(pk=booking_id).first()
+    if booking is None:
+        raise ActionError("That booking no longer exists.")
+    ack, _created = BookingAlertAck.objects.get_or_create(
+        booking=booking, defaults={"acknowledged_by": actor}
+    )
+    if ack.acknowledged_by_id is None and actor is not None:
+        ack.acknowledged_by = actor
+        ack.save(update_fields=("acknowledged_by",))
+    record_audit(
+        "frontdesk.alert.acknowledged",
+        actor=actor,
+        entity_type="booking",
+        entity_id=booking_id,
+        metadata={"reference": booking.reference},
+    )
+    return ack
 
 
 def _parse_amount(value) -> Decimal:

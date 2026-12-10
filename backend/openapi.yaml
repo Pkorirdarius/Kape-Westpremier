@@ -2727,6 +2727,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/ActivityResponse'
           description: ''
+  /api/v1/staff/frontdesk/alerts/acknowledge/:
+    post:
+      operationId: v1_staff_frontdesk_alerts_acknowledge_create
+      tags:
+      - front desk
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcknowledgeAlertRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AcknowledgeAlertRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AcknowledgeAlertRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewBookingAlert'
+          description: ''
   /api/v1/staff/frontdesk/bank-transfers/:
     get:
       operationId: v1_staff_frontdesk_bank_transfers_retrieve
@@ -2983,6 +3009,123 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/staff/payments/{reference}/match/:
+    post:
+      operationId: v1_staff_payments_match_create
+      parameters:
+      - in: path
+        name: reference
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualMatchRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ManualMatchRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ManualMatchRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentRow'
+          description: ''
+  /api/v1/staff/payments/{reference}/refund/:
+    get:
+      operationId: v1_staff_payments_refund_retrieve
+      parameters:
+      - in: path
+        name: reference
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff payments
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundPreview'
+          description: ''
+    post:
+      operationId: v1_staff_payments_refund_create
+      parameters:
+      - in: path
+        name: reference
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RefundRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RefundRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundRow'
+          description: ''
+  /api/v1/staff/payments/{reference}/refund-preview/:
+    get:
+      operationId: v1_staff_payments_refund_preview_retrieve
+      parameters:
+      - in: path
+        name: reference
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff payments
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundPreview'
+          description: ''
+  /api/v1/staff/payments/review/:
+    get:
+      operationId: v1_staff_payments_review_retrieve
+      tags:
+      - staff payments
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentReviewResponse'
+          description: ''
   /api/v1/staff/rates/long-stay-discounts/:
     get:
       operationId: v1_staff_rates_long_stay_discounts_list
@@ -3726,6 +3869,10 @@ paths:
         schema:
           type: string
       - in: query
+        name: preset
+        schema:
+          type: string
+      - in: query
         name: provider
         schema:
           type: string
@@ -4181,6 +4328,14 @@ paths:
           description: No response body
 components:
   schemas:
+    AcknowledgeAlertRequestRequest:
+      type: object
+      properties:
+        booking_id:
+          type: integer
+          minimum: 1
+      required:
+      - booking_id
     ActivityResponse:
       type: object
       properties:
@@ -4683,6 +4838,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/CancellationPolicy'
           readOnly: true
+        invoice:
+          type: object
+          additionalProperties: {}
+          readOnly: true
         free_cancellation_until:
           type: string
           format: date-time
@@ -4720,6 +4879,7 @@ components:
       - extra_guest_total
       - first_name
       - guest_name
+      - invoice
       - last_name
       - latest_payment
       - meal_plan
@@ -5854,6 +6014,21 @@ components:
       - min_nights
       - percent
       - rate_plan
+    ManualMatchRequestRequest:
+      type: object
+      properties:
+        booking_reference:
+          type: string
+          minLength: 1
+          maxLength: 24
+        note:
+          type: string
+          maxLength: 255
+        confirm:
+          type: boolean
+          default: true
+      required:
+      - booking_reference
     MealPlan:
       type: object
       properties:
@@ -6116,6 +6291,64 @@ components:
         * `mpesa` - M-Pesa
         * `card` - Card
         * `bank_transfer` - Bank transfer
+    NewBookingAlert:
+      type: object
+      properties:
+        booking_id:
+          type: integer
+        reference:
+          type: string
+        guest_name:
+          type: string
+        phone:
+          type: string
+        room_type:
+          type: string
+        checkin:
+          type: string
+          format: date
+        checkout:
+          type: string
+          format: date
+        guests:
+          type: integer
+        nights:
+          type: integer
+        amount:
+          type: integer
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        deadline_at:
+          type: string
+          format: date-time
+        seconds_remaining:
+          type: integer
+        acknowledged_at:
+          type: string
+          format: date-time
+          nullable: true
+        acknowledged_by:
+          type: string
+      required:
+      - acknowledged_at
+      - acknowledged_by
+      - amount
+      - booking_id
+      - checkin
+      - checkout
+      - created_at
+      - deadline_at
+      - guest_name
+      - guests
+      - nights
+      - phone
+      - reference
+      - room_type
+      - seconds_remaining
+      - status
     NewsletterSubscribeRequest:
       type: object
       description: |-
@@ -7866,6 +8099,34 @@ components:
       - bank
       - methods
       - sandbox
+    PaymentReportGroup:
+      type: object
+      properties:
+        provider:
+          type: string
+        provider_display:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        count:
+          type: integer
+        amount:
+          type: integer
+        settled_amount:
+          type: integer
+        currency:
+          type: string
+      required:
+      - amount
+      - count
+      - currency
+      - provider
+      - provider_display
+      - settled_amount
+      - status
+      - status_display
     PaymentReportResponse:
       type: object
       properties:
@@ -7873,13 +8134,26 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PaymentReportRow'
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentReportGroup'
         count:
           type: integer
         total_amount:
           type: integer
+        start:
+          type: string
+          format: date
+        end:
+          type: string
+          format: date
       required:
       - count
+      - end
+      - groups
       - results
+      - start
       - total_amount
     PaymentReportRow:
       type: object
@@ -7936,6 +8210,119 @@ components:
       - requires_review
       - status
       - status_display
+    PaymentReviewResponse:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentReviewRow'
+      required:
+      - generated_at
+      - results
+    PaymentReviewRow:
+      type: object
+      properties:
+        reference:
+          type: string
+        public_id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+        purpose_display:
+          type: string
+        provider:
+          type: string
+        provider_display:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        amount:
+          type: integer
+        currency:
+          type: string
+        booking_reference:
+          type: string
+          nullable: true
+        gym_pass_reference:
+          type: string
+          nullable: true
+        guest_name:
+          type: string
+        phone:
+          type: string
+        provider_reference:
+          type: string
+        requires_review:
+          type: boolean
+        review_reason:
+          type: string
+        category:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - amount
+      - booking_reference
+      - category
+      - created_at
+      - currency
+      - guest_name
+      - gym_pass_reference
+      - paid_at
+      - phone
+      - provider
+      - provider_display
+      - provider_reference
+      - public_id
+      - purpose
+      - purpose_display
+      - reference
+      - requires_review
+      - review_reason
+      - status
+      - status_display
+    PaymentRow:
+      type: object
+      properties:
+        reference:
+          type: string
+        public_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        amount:
+          type: integer
+        currency:
+          type: string
+        booking_reference:
+          type: string
+          nullable: true
+        requires_review:
+          type: boolean
+        review_reason:
+          type: string
+      required:
+      - amount
+      - booking_reference
+      - currency
+      - public_id
+      - reference
+      - requires_review
+      - review_reason
+      - status
     PaymentStatusEnum:
       enum:
       - initiated
@@ -8320,6 +8707,11 @@ components:
           type: integer
         new_booking_window_minutes:
           type: integer
+        new_bookings:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
         items:
           type: array
           items:
@@ -8553,6 +8945,101 @@ components:
       - room_type
       - weekday_rate
       - weekend_rate
+    RefundPreview:
+      type: object
+      properties:
+        reference:
+          type: string
+        currency:
+          type: string
+        settled_amount:
+          type: integer
+        refunded_total:
+          type: integer
+        available:
+          type: integer
+        policy_amount:
+          type: integer
+        proposed_amount:
+          type: integer
+        cancellation_cutoff_hours:
+          type: integer
+        booking_checkin:
+          type: string
+          format: date
+          nullable: true
+        refunds:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefundRow'
+      required:
+      - available
+      - booking_checkin
+      - cancellation_cutoff_hours
+      - currency
+      - policy_amount
+      - proposed_amount
+      - reference
+      - refunded_total
+      - refunds
+      - settled_amount
+    RefundRequestRequest:
+      type: object
+      properties:
+        amount:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+        use_policy:
+          type: boolean
+          default: false
+      required:
+      - reason
+    RefundRow:
+      type: object
+      properties:
+        reference:
+          type: string
+          maxLength: 24
+        amount:
+          type: integer
+          readOnly: true
+        currency:
+          type: string
+          maxLength: 3
+        reason:
+          type: string
+          maxLength: 255
+        status:
+          $ref: '#/components/schemas/RefundRowStatusEnum'
+        provider_reference:
+          type: string
+          maxLength: 120
+        failure_message:
+          type: string
+          maxLength: 255
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - created_at
+      - reason
+      - reference
+    RefundRowStatusEnum:
+      enum:
+      - pending
+      - succeeded
+      - failed
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `succeeded` - Succeeded
+        * `failed` - Failed
     RestaurantSlot:
       type: object
       properties:
@@ -9323,6 +9810,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/CancellationPolicy'
           readOnly: true
+        invoice:
+          type: object
+          additionalProperties: {}
+          readOnly: true
         free_cancellation_until:
           type: string
           format: date-time
@@ -9369,6 +9860,7 @@ components:
       - extra_guest_total
       - first_name
       - guest_name
+      - invoice
       - last_name
       - latest_payment
       - meal_plan

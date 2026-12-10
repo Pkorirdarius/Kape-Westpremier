@@ -1247,6 +1247,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/frontdesk/alerts/acknowledge/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["v1_staff_frontdesk_alerts_acknowledge_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/frontdesk/bank-transfers/": {
         parameters: {
             query?: never;
@@ -1357,6 +1373,70 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["v1_staff_marketing_newsletter_subscribers_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/staff/payments/{reference}/match/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["v1_staff_payments_match_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/payments/{reference}/refund/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_staff_payments_refund_retrieve"];
+        put?: never;
+        post: operations["v1_staff_payments_refund_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/payments/{reference}/refund-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_staff_payments_refund_preview_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/payments/review/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_staff_payments_review_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/staff/rates/long-stay-discounts/": {
@@ -1686,6 +1766,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcknowledgeAlertRequestRequest: {
+            booking_id: number;
+        };
         ActivityResponse: {
             results: components["schemas"]["ActivityRow"][];
         };
@@ -1872,6 +1955,9 @@ export interface components {
             /** Format: int64 */
             cancellation_cutoff_hours?: number;
             readonly cancellation_policy: components["schemas"]["CancellationPolicy"];
+            readonly invoice: {
+                [key: string]: unknown;
+            };
             /** Format: date-time */
             free_cancellation_until?: string | null;
             /** Format: date-time */
@@ -2322,6 +2408,12 @@ export interface components {
             percent: string;
             active?: boolean;
         };
+        ManualMatchRequestRequest: {
+            booking_reference: string;
+            note?: string;
+            /** @default true */
+            confirm: boolean;
+        };
         MealPlan: {
             readonly id: number;
             code: string;
@@ -2411,6 +2503,29 @@ export interface components {
          * @enum {string}
          */
         MethodEnum: "mpesa" | "card" | "bank_transfer";
+        NewBookingAlert: {
+            booking_id: number;
+            reference: string;
+            guest_name: string;
+            phone: string;
+            room_type: string;
+            /** Format: date */
+            checkin: string;
+            /** Format: date */
+            checkout: string;
+            guests: number;
+            nights: number;
+            amount: number;
+            status: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            deadline_at: string;
+            seconds_remaining: number;
+            /** Format: date-time */
+            acknowledged_at: string | null;
+            acknowledged_by: string;
+        };
         /**
          * @description Base for public forms with optional anti-spam fields.
          *
@@ -3214,10 +3329,25 @@ export interface components {
             bank: unknown;
             sandbox: boolean;
         };
+        PaymentReportGroup: {
+            provider: string;
+            provider_display: string;
+            status: string;
+            status_display: string;
+            count: number;
+            amount: number;
+            settled_amount: number;
+            currency: string;
+        };
         PaymentReportResponse: {
             results: components["schemas"]["PaymentReportRow"][];
+            groups: components["schemas"]["PaymentReportGroup"][];
             count: number;
             total_amount: number;
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
         };
         PaymentReportRow: {
             reference: string;
@@ -3238,6 +3368,47 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             paid_at: string | null;
+        };
+        PaymentReviewResponse: {
+            /** Format: date-time */
+            generated_at: string;
+            results: components["schemas"]["PaymentReviewRow"][];
+        };
+        PaymentReviewRow: {
+            reference: string;
+            /** Format: uuid */
+            public_id: string;
+            purpose: string;
+            purpose_display: string;
+            provider: string;
+            provider_display: string;
+            status: string;
+            status_display: string;
+            amount: number;
+            currency: string;
+            booking_reference: string | null;
+            gym_pass_reference: string | null;
+            guest_name: string;
+            phone: string;
+            provider_reference: string;
+            requires_review: boolean;
+            review_reason: string;
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            paid_at: string | null;
+        };
+        PaymentRow: {
+            reference: string;
+            /** Format: uuid */
+            public_id: string;
+            status: string;
+            amount: number;
+            currency: string;
+            booking_reference: string | null;
+            requires_review: boolean;
+            review_reason: string;
         };
         /**
          * @description * `initiated` - Initiated
@@ -3393,6 +3564,9 @@ export interface components {
             undo_seconds: number;
             new_booking_count: number;
             new_booking_window_minutes: number;
+            new_bookings?: {
+                [key: string]: unknown;
+            }[];
             items: components["schemas"]["QueueItem"][];
         };
         QuoteRequestRequest: {
@@ -3471,6 +3645,43 @@ export interface components {
             /** Format: int64 */
             sort_order?: number;
         };
+        RefundPreview: {
+            reference: string;
+            currency: string;
+            settled_amount: number;
+            refunded_total: number;
+            available: number;
+            policy_amount: number;
+            proposed_amount: number;
+            cancellation_cutoff_hours: number;
+            /** Format: date */
+            booking_checkin: string | null;
+            refunds: components["schemas"]["RefundRow"][];
+        };
+        RefundRequestRequest: {
+            amount?: number;
+            reason: string;
+            /** @default false */
+            use_policy: boolean;
+        };
+        RefundRow: {
+            reference: string;
+            readonly amount: number;
+            currency?: string;
+            reason: string;
+            status?: components["schemas"]["RefundRowStatusEnum"];
+            provider_reference?: string;
+            failure_message?: string;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description * `pending` - Pending
+         *     * `succeeded` - Succeeded
+         *     * `failed` - Failed
+         * @enum {string}
+         */
+        RefundRowStatusEnum: "pending" | "succeeded" | "failed";
         RestaurantSlot: {
             time: string;
             remaining: number;
@@ -3790,6 +4001,9 @@ export interface components {
             /** Format: int64 */
             cancellation_cutoff_hours?: number;
             readonly cancellation_policy: components["schemas"]["CancellationPolicy"];
+            readonly invoice: {
+                [key: string]: unknown;
+            };
             /** Format: date-time */
             free_cancellation_until?: string | null;
             /** Format: date-time */
@@ -6559,6 +6773,31 @@ export interface operations {
             };
         };
     };
+    v1_staff_frontdesk_alerts_acknowledge_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcknowledgeAlertRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AcknowledgeAlertRequestRequest"];
+                "multipart/form-data": components["schemas"]["AcknowledgeAlertRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewBookingAlert"];
+                };
+            };
+        };
+    };
     v1_staff_frontdesk_bank_transfers_retrieve: {
         parameters: {
             query?: never;
@@ -6795,6 +7034,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewsletterSubscriberStaff"];
+                };
+            };
+        };
+    };
+    v1_staff_payments_match_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualMatchRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ManualMatchRequestRequest"];
+                "multipart/form-data": components["schemas"]["ManualMatchRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentRow"];
+                };
+            };
+        };
+    };
+    v1_staff_payments_refund_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundPreview"];
+                };
+            };
+        };
+    };
+    v1_staff_payments_refund_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RefundRequestRequest"];
+                "multipart/form-data": components["schemas"]["RefundRequestRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundRow"];
+                };
+            };
+        };
+    };
+    v1_staff_payments_refund_preview_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundPreview"];
+                };
+            };
+        };
+    };
+    v1_staff_payments_review_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentReviewResponse"];
                 };
             };
         };
@@ -7477,6 +7831,7 @@ export interface operations {
             query?: {
                 end?: string;
                 format?: string;
+                preset?: string;
                 provider?: string;
                 start?: string;
                 status?: string;
