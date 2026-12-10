@@ -212,7 +212,11 @@ function mockFetch(
     }
     if (url.includes('/payments/methods/')) {
       return jsonResponse(200, {
-        methods: [],
+        methods: [
+          { code: 'mpesa', label: 'M-Pesa', enabled: true },
+          { code: 'card', label: 'Card', enabled: true },
+          { code: 'bank', label: 'Bank transfer', enabled: true },
+        ],
         bank: { bank_name: 'Test Bank', account_number: '000123' },
         sandbox: true,
       });

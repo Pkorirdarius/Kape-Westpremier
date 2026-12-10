@@ -201,6 +201,7 @@ def bank_transfer_queue() -> list[dict]:
             {
                 "payment_public_id": str(payment.public_id),
                 "payment_reference": payment.reference,
+                "booking_id": booking.pk,
                 "booking_reference": booking.reference,
                 "guest_name": booking.guest_name,
                 "phone": booking.phone,

@@ -4435,6 +4435,8 @@ components:
           format: uuid
         payment_reference:
           type: string
+        booking_id:
+          type: integer
         booking_reference:
           type: string
         guest_name:
@@ -4472,6 +4474,7 @@ components:
           type: integer
       required:
       - amount
+      - booking_id
       - booking_reference
       - currency
       - guest_name

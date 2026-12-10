@@ -132,6 +132,7 @@ class EscalateResponseSerializer(serializers.Serializer):
 class BankQueueItemSerializer(serializers.Serializer):
     payment_public_id = serializers.UUIDField()
     payment_reference = serializers.CharField()
+    booking_id = serializers.IntegerField()
     booking_reference = serializers.CharField()
     guest_name = serializers.CharField()
     phone = serializers.CharField()

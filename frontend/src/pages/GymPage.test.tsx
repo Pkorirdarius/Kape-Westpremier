@@ -20,7 +20,10 @@ function jsonResponse(status: number, body: unknown) {
   } as unknown as Response;
 }
 
-function dayPassBody(request: Record<string, unknown>) {
+function dayPassBody(
+  request: Record<string, unknown>,
+  overrides: Record<string, unknown> = {},
+) {
   return {
     reference: 'GYM-9001',
     date: request.date,
@@ -29,13 +32,14 @@ function dayPassBody(request: Record<string, unknown>) {
     email: request.email,
     amount: 500,
     payment_method: request.payment_method,
-    payment_method_display: 'Pay at reception',
-    status: 'reserved',
-    status_display: 'Reserved',
-    qr_token: 'token',
+    payment_method_display: 'M-Pesa',
+    status: 'pending_payment',
+    status_display: 'Pending payment',
+    qr_token: null,
     qr_url: null,
     paid_at: null,
     created_at: '2026-11-12T09:00:00Z',
+    ...overrides,
   };
 }
 
@@ -63,6 +67,7 @@ function mockFetch(options: {
   price?: number;
   createStatus?: number;
   createBody?: unknown;
+  paymentStatus?: 'succeeded' | 'failed';
 } = {}) {
   return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -84,6 +89,51 @@ function mockFetch(options: {
       return jsonResponse(201, {
         day_pass: dayPassBody(JSON.parse(String(init?.body)) as Record<string, unknown>),
       });
+    }
+    if (url.includes('/payments/gym/day-passes/') && method === 'POST') {
+      return jsonResponse(201, {
+        payment: {
+          reference: 'PAY-GYM-0001',
+          status: 'pending',
+          provider: 'mpesa',
+          amount: 500,
+          currency: 'KES',
+          failure_code: options.paymentStatus === 'failed' ? '1032' : '',
+          failure_message: '',
+        },
+        message: 'Check your phone to approve the M-Pesa request.',
+        sandbox: false,
+      });
+    }
+    if (url.match(/\/payments\/PAY-GYM-0001\//) && method === 'GET') {
+      return jsonResponse(200, {
+        reference: 'PAY-GYM-0001',
+        status: options.paymentStatus ?? 'succeeded',
+        provider: 'mpesa',
+        amount: 500,
+        currency: 'KES',
+        failure_code: options.paymentStatus === 'failed' ? '1032' : '',
+        failure_message: '',
+      });
+    }
+    if (
+      url.includes('/facilities/gym/day-passes/GYM-9001/') &&
+      method === 'GET'
+    ) {
+      const phone = new URL(url, 'http://localhost').searchParams.get('phone') ?? '';
+      return jsonResponse(
+        200,
+        dayPassBody(
+          { date: todayISO(), full_name: 'Amina Otieno', phone, email: '' },
+          {
+            status: 'confirmed',
+            status_display: 'Confirmed',
+            qr_token: 'qr-token-1',
+            qr_url: 'http://localhost:8000/api/v1/facilities/gym/day-passes/GYM-9001/qr/',
+            paid_at: '2026-11-12T09:01:00Z',
+          },
+        ),
+      );
     }
     return jsonResponse(404, { detail: `Unhandled ${method} ${url}` });
   });
@@ -107,7 +157,7 @@ beforeEach(() => {
 });
 
 describe('GymPage', () => {
-  it('shows live places and price, then reserves a reception day pass', async () => {
+  it('shows live places and price, then pays for a day pass with M-Pesa', async () => {
     const today = todayISO();
     const fetchMock = mockFetch({ remaining: 7, price: 500 });
     vi.stubGlobal('fetch', fetchMock);
@@ -115,17 +165,19 @@ describe('GymPage', () => {
     renderGymPage();
 
     await openDialog(user);
-    expect(
-      await screen.findByText('7 places left · KES 500 per person'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('7 places left · KES 500 per person')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Full name'), 'Amina Otieno');
     await user.type(screen.getByLabelText('Phone number'), '0712 345 678');
-    await user.click(screen.getByRole('button', { name: 'Reserve day pass' }));
+    await user.click(screen.getByRole('button', { name: 'Pay & reserve' }));
 
-    expect(await screen.findByText('Day pass reserved')).toBeInTheDocument();
+    expect(await screen.findByText('Day pass confirmed')).toBeInTheDocument();
     expect(screen.getByText('GYM-9001')).toBeInTheDocument();
-    expect(screen.getAllByText(/KES 500/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/PAY-GYM-0001/)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /QR code for day pass GYM-9001/ })).toHaveAttribute(
+      'src',
+      'http://localhost:8000/api/v1/facilities/gym/day-passes/GYM-9001/qr/?token=qr-token-1',
+    );
 
     const createCall = fetchMock.mock.calls.find(
       ([input, init]) =>
@@ -138,10 +190,37 @@ describe('GymPage', () => {
       date: today,
       full_name: 'Amina Otieno',
       phone: '254712345678',
-      payment_method: 'reception',
+      payment_method: 'mpesa',
       website: '',
     });
     expect(typeof createBody.form_started_at).toBe('number');
+
+    const paymentCall = fetchMock.mock.calls.find(
+      ([input, init]) =>
+        String(input).includes('/payments/gym/day-passes/GYM-9001/') &&
+        init?.method === 'POST',
+    );
+    expect(paymentCall).toBeTruthy();
+    expect(JSON.parse(String(paymentCall?.[1]?.body))).toMatchObject({
+      method: 'mpesa',
+      phone: '254712345678',
+    });
+  });
+
+  it('offers a retry without losing the reference when M-Pesa fails', async () => {
+    vi.stubGlobal('fetch', mockFetch({ paymentStatus: 'failed' }));
+    const user = userEvent.setup();
+    renderGymPage();
+
+    await openDialog(user);
+    await user.type(screen.getByLabelText('Full name'), 'Amina Otieno');
+    await user.type(screen.getByLabelText('Phone number'), '0712 345 678');
+    await user.click(screen.getByRole('button', { name: 'Pay & reserve' }));
+
+    expect(await screen.findByText('Payment not completed')).toBeInTheDocument();
+    expect(screen.getByText('GYM-9001')).toBeInTheDocument();
+    expect(screen.getByText(/cancelled on your phone/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try payment again' })).toBeInTheDocument();
   });
 
   it('disables the form when the gym is fully booked', async () => {
@@ -150,10 +229,8 @@ describe('GymPage', () => {
     renderGymPage();
 
     await openDialog(user);
-    expect(
-      await screen.findByText(/fully booked for this date/),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reserve day pass' })).toBeDisabled();
+    expect(await screen.findByText(/fully booked for this date/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pay & reserve' })).toBeDisabled();
   });
 
   it('shows the server message when the date is unavailable', async () => {
@@ -177,11 +254,9 @@ describe('GymPage', () => {
     await openDialog(user);
     await user.type(screen.getByLabelText('Full name'), 'Amina Otieno');
     await user.type(screen.getByLabelText('Phone number'), '0712 345 678');
-    await user.click(screen.getByRole('button', { name: 'Reserve day pass' }));
+    await user.click(screen.getByRole('button', { name: 'Pay & reserve' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The gym is closed on this date.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('The gym is closed on this date.');
     expect(screen.getAllByText('The gym is closed on this date.').length).toBeGreaterThan(0);
   });
 });

@@ -7,6 +7,7 @@ import { useToast } from '../components/ToastProvider';
 import { HOTEL, addressText, whatsappHref } from '../config/hotel';
 import { SHOW_TAX_INCLUDED_LABEL } from '../config/prices';
 import { useI18n } from '../i18n-context';
+import { uploadBankProof } from '../lib/api/endpoints';
 import type { Booking, Payment, PaymentInitiateResponse, Quote } from '../lib/api/types';
 import { useFormGuard } from '../lib/forms/useFormGuard';
 import { errorMessage, fieldErrors } from '../lib/query/errors';
@@ -104,6 +105,40 @@ const BANK_FIELDS: Array<[string, string]> = [
   ['branch', 'payment.branch'],
   ['swift', 'payment.swift'],
 ];
+
+/** Add copy buttons to these bank fields on the guest screens. */
+const COPYABLE_BANK_FIELDS = new Set(['account_number', 'account_name', 'swift']);
+
+const METHOD_UI: Record<
+  PaymentMethod,
+  { icon: string; label: string; note: string; iconClass: string }
+> = {
+  mpesa: {
+    icon: 'smartphone',
+    label: 'payment.mpesa',
+    note: 'Safaricom',
+    iconClass: 'text-[#1FA855]',
+  },
+  card: {
+    icon: 'credit_card',
+    label: 'payment.card',
+    note: 'Visa · Mastercard',
+    iconClass: 'text-forest',
+  },
+  bank: {
+    icon: 'account_balance',
+    label: 'payment.bank',
+    note: 'payment.lpo',
+    iconClass: 'text-forest',
+  },
+};
+
+const M_PESA_FAILURE_KEYS: Record<string, string> = {
+  '1': 'payment.failure.insufficientFunds',
+  '1032': 'payment.failure.cancelledOnPhone',
+  '1037': 'payment.failure.timeout',
+  '2001': 'payment.failure.wrongPin',
+};
 
 const COUNTRIES = [
   'Kenya',
@@ -246,6 +281,11 @@ export function BookingPage() {
   const [paymentSandbox, setPaymentSandbox] = useState(false);
   const [flowError, setFlowError] = useState('');
   const [sandboxBusy, setSandboxBusy] = useState(false);
+  const [copiedField, setCopiedField] = useState('');
+  const [copyError, setCopyError] = useState('');
+  const [proofBusy, setProofBusy] = useState(false);
+  const [proofMessage, setProofMessage] = useState('');
+  const [proofError, setProofError] = useState('');
 
   const clientRequestId = useRef(newRequestId());
   const paymentAttempt = useRef(0);
@@ -257,6 +297,28 @@ export function BookingPage() {
   const initiatePaymentMutation = useInitiateBookingPaymentMutation();
   const sandboxMutation = useCompleteSandboxPaymentMutation();
   const paymentMethodsQuery = usePaymentMethods(step >= 4);
+  const configuredMethods = paymentMethodsQuery.data?.methods;
+  const enabledMethods = useMemo(() => {
+    const codes = (configuredMethods ?? [])
+      .filter((method) => method.enabled)
+      .map((method) => method.code)
+      .filter((code): code is PaymentMethod => code in METHOD_UI);
+    return codes;
+  }, [configuredMethods]);
+  const enabledMethodKey = enabledMethods.join('|');
+
+  useEffect(() => {
+    if (!configuredMethods || enabledMethods.length === 0) return;
+    if (enabledMethods.includes(form.payment)) return;
+    const next = enabledMethods[0];
+    setForm((current) => ({
+      ...current,
+      payment: next,
+      mpesaPhone:
+        next === 'mpesa' && !current.mpesaPhone ? current.phone : current.mpesaPhone,
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configuredMethods, enabledMethodKey]);
 
   const quoteKey = quoteKeyFor({
     room: form.roomId,
@@ -300,6 +362,7 @@ export function BookingPage() {
       isPaymentPending(paymentState?.status) &&
       !paymentStateSettled &&
       !holdExpired,
+    holdExpiresAt,
   );
   // Prefer the polled record while it matches the payment we initiated, so the
   // UI updates without copying query data into state inside an effect. A local
@@ -362,9 +425,46 @@ export function BookingPage() {
     paymentMethodsQuery.data?.bank ??
     {}) as Record<string, unknown>;
   const bankRows = BANK_FIELDS.map(([key, labelKey]) => ({
+    key,
     label: t(labelKey),
     value: String(bankSource[key] ?? '').trim(),
+    copyable: COPYABLE_BANK_FIELDS.has(key),
   })).filter((row) => row.value);
+
+  const copyBankValue = async (key: string, value: string) => {
+    setCopyError('');
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        throw new Error('Clipboard unavailable');
+      }
+      setCopiedField(key);
+      window.setTimeout(() => setCopiedField(''), 2_000);
+    } catch {
+      setCopyError(t('payment.copyError'));
+    }
+  };
+
+  const uploadProof = async (file: File | null) => {
+    if (!file || !payment?.public_id) return;
+    setProofBusy(true);
+    setProofError('');
+    setProofMessage('');
+    try {
+      const result = await uploadBankProof(payment.public_id, file, {
+        reference: booking?.reference ?? reference,
+        email: (booking?.email ?? form.email).trim(),
+        phone: (booking?.phone ?? form.phone).trim(),
+        note: '',
+      });
+      setProofMessage(result.message || t('payment.proofUploaded'));
+    } catch (error) {
+      setProofError(errorMessage(error, t('payment.proofError')));
+    } finally {
+      setProofBusy(false);
+    }
+  };
 
   const resetCreatedBooking = () => {
     if (!booking) {
@@ -1290,41 +1390,54 @@ export function BookingPage() {
 
                   <fieldset className="mt-6">
                     <legend className="sr-only">{t('payment.method')}</legend>
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      {[
-                        { value: 'mpesa' as const, icon: 'smartphone', label: 'payment.mpesa', note: 'Safaricom', noteKey: null, iconClass: 'text-[#1FA855]' },
-                        { value: 'card' as const, icon: 'credit_card', label: 'payment.card', note: 'Visa · Mastercard', noteKey: null, iconClass: 'text-forest' },
-                        { value: 'bank' as const, icon: 'account_balance', label: 'payment.bank', note: null, noteKey: 'payment.lpo', iconClass: 'text-forest' },
-                      ].map((method) => (
-                        <label key={method.value} className="cursor-pointer">
-                          <input
-                            type="radio"
-                            name="payment"
-                            value={method.value}
-                            className="peer sr-only"
-                            checked={form.payment === method.value}
-                            onChange={() => {
-                              setValue('payment', method.value);
-                              if (method.value === 'mpesa' && !form.mpesaPhone) {
-                                setValue('mpesaPhone', form.phone);
-                              }
-                            }}
-                          />
-                          <div className="rounded-2xl border border-line p-4 transition peer-checked:border-forest peer-checked:bg-forest-50 peer-checked:ring-1 peer-checked:ring-forest/25">
-                            <span
-                              className={`material-symbols-outlined text-[24px] ${method.iconClass}`}
-                              aria-hidden="true"
-                            >
-                              {method.icon}
-                            </span>
-                            <p className="mt-2 text-[13px] font-bold text-forest">{t(method.label)}</p>
-                            <p className="mt-0.5 text-[10px] text-muted">
-                              {method.noteKey ? t(method.noteKey) : method.note}
-                            </p>
-                          </div>
-                        </label>
-                      ))}
-                    </div>
+                    {paymentMethodsQuery.isLoading ? (
+                      <p className="rounded-xl bg-sand/60 px-4 py-3 text-[12px] text-muted">
+                        {t('payment.methodsLoading')}
+                      </p>
+                    ) : enabledMethods.length === 0 ? (
+                      <p className="rounded-xl bg-red-50 px-4 py-3 text-[12px] font-medium text-red-700">
+                        {t('payment.methodsUnavailable')}
+                      </p>
+                    ) : (
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        {enabledMethods.map((value) => {
+                          const method = METHOD_UI[value];
+                          return (
+                            <label key={value} className="cursor-pointer">
+                              <input
+                                type="radio"
+                                name="payment"
+                                value={value}
+                                className="peer sr-only"
+                                checked={form.payment === value}
+                                onChange={() => {
+                                  setValue('payment', value);
+                                  if (value === 'mpesa' && !form.mpesaPhone) {
+                                    setValue('mpesaPhone', form.phone);
+                                  }
+                                }}
+                              />
+                              <div className="rounded-2xl border border-line p-4 transition peer-checked:border-forest peer-checked:bg-forest-50 peer-checked:ring-1 peer-checked:ring-forest/25">
+                                <span
+                                  className={`material-symbols-outlined text-[24px] ${method.iconClass}`}
+                                  aria-hidden="true"
+                                >
+                                  {method.icon}
+                                </span>
+                                <p className="mt-2 text-[13px] font-bold text-forest">
+                                  {t(method.label)}
+                                </p>
+                                <p className="mt-0.5 text-[10px] text-muted">
+                                  {method.note.startsWith('payment.')
+                                    ? t(method.note)
+                                    : method.note}
+                                </p>
+                              </div>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
                   </fieldset>
 
                   {form.payment === 'mpesa' ? (
@@ -1387,9 +1500,22 @@ export function BookingPage() {
                         {bankRows.length > 0 ? (
                           <dl className="mt-4 grid gap-2 rounded-xl bg-sand/60 p-4 text-[12px]">
                             {bankRows.map((row) => (
-                              <div key={row.label} className="flex justify-between gap-3">
+                              <div key={row.key} className="flex items-center justify-between gap-3">
                                 <dt className="text-muted">{row.label}</dt>
-                                <dd className="font-semibold text-forest">{row.value}</dd>
+                                <dd className="flex items-center gap-2 font-semibold text-forest">
+                                  <span className="break-all">{row.value}</span>
+                                  {row.copyable ? (
+                                    <button
+                                      type="button"
+                                      className="btn-ghost btn-sm min-h-[28px] px-2 text-[10px]"
+                                      onClick={() => void copyBankValue(row.key, row.value)}
+                                    >
+                                      {copiedField === row.key
+                                        ? t('payment.copied')
+                                        : t('payment.copy')}
+                                    </button>
+                                  ) : null}
+                                </dd>
                               </div>
                             ))}
                           </dl>
@@ -1398,6 +1524,11 @@ export function BookingPage() {
                             {t('payment.bankDetailsSoon')}
                           </p>
                         )}
+                        {copyError ? (
+                          <p role="alert" className="mt-2 text-[11px] font-medium text-red-700">
+                            {copyError}
+                          </p>
+                        ) : null}
                         <p className="mt-3 text-[11px] leading-relaxed text-muted">
                           {t('payment.bankNote')}
                         </p>
@@ -1563,15 +1694,69 @@ export function BookingPage() {
                         <>
                           <dl className="mt-4 grid gap-2 rounded-xl bg-sand/60 p-4 text-[12px]">
                             {bankRows.map((row) => (
-                              <div key={row.label} className="flex justify-between gap-3">
+                              <div key={row.key} className="flex items-center justify-between gap-3">
                                 <dt className="text-muted">{row.label}</dt>
-                                <dd className="font-semibold text-forest">{row.value}</dd>
+                                <dd className="flex items-center gap-2 font-semibold text-forest">
+                                  <span className="break-all">{row.value}</span>
+                                  {row.copyable ? (
+                                    <button
+                                      type="button"
+                                      className="btn-ghost btn-sm min-h-[28px] px-2 text-[10px]"
+                                      onClick={() => void copyBankValue(row.key, row.value)}
+                                    >
+                                      {copiedField === row.key
+                                        ? t('payment.copied')
+                                        : t('payment.copy')}
+                                    </button>
+                                  ) : null}
+                                </dd>
                               </div>
                             ))}
                           </dl>
+                          {copyError ? (
+                            <p role="alert" className="mt-2 text-[11px] font-medium text-red-700">
+                              {copyError}
+                            </p>
+                          ) : null}
                           <p className="mt-3 text-[11px] leading-relaxed text-muted">
                             {t('payment.bankPending')}
                           </p>
+                          {payment?.public_id ? (
+                            <div className="mt-4 rounded-xl border border-dashed border-line p-3">
+                              <label className="field-label" htmlFor="bank-proof">
+                                {t('payment.proofTitle')}
+                              </label>
+                              <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                                {t('payment.proofRules')}
+                              </p>
+                              <input
+                                id="bank-proof"
+                                type="file"
+                                accept="application/pdf,image/jpeg,image/png"
+                                disabled={proofBusy}
+                                className="mt-2 block w-full text-[11px] text-muted file:mr-3 file:rounded-full file:border-0 file:bg-forest file:px-3 file:py-1.5 file:text-[11px] file:font-semibold file:text-white"
+                                onChange={(event) => {
+                                  void uploadProof(event.target.files?.[0] ?? null);
+                                  event.target.value = '';
+                                }}
+                              />
+                              {proofBusy ? (
+                                <p className="mt-2 text-[11px] font-medium text-gold-deep">
+                                  {t('payment.proofUploading')}
+                                </p>
+                              ) : null}
+                              {proofMessage ? (
+                                <p role="status" className="mt-2 text-[11px] font-medium text-forest">
+                                  {proofMessage}
+                                </p>
+                              ) : null}
+                              {proofError ? (
+                                <p role="alert" className="mt-2 text-[11px] font-medium text-red-700">
+                                  {proofError}
+                                </p>
+                              ) : null}
+                            </div>
+                          ) : null}
                         </>
                       ) : null}
                     </div>
@@ -1581,7 +1766,9 @@ export function BookingPage() {
                     <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 sm:p-5">
                       <p className="text-[13px] font-bold text-red-700">{t('payment.failedTitle')}</p>
                       <p className="mt-1 text-[12px] leading-relaxed text-red-700/80">
-                        {payment?.failure_message || t('payment.failedText')}
+                        {payment?.failure_code && M_PESA_FAILURE_KEYS[payment.failure_code]
+                          ? t(M_PESA_FAILURE_KEYS[payment.failure_code])
+                          : payment?.failure_message || t('payment.failedText')}
                       </p>
                       <p className="mt-3 text-[12px] font-semibold text-forest">
                         {t('payment.amountDue')}: {moneyOrDash(confirmedTotal)}
@@ -1701,6 +1888,16 @@ export function BookingPage() {
                           </span>
                           <span>{t('confirmation.addCalendar')}</span>
                         </button>
+                        <button
+                          type="button"
+                          className="btn-outline"
+                          onClick={() => window.print()}
+                        >
+                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                            print
+                          </span>
+                          <span>{t('confirmation.print')}</span>
+                        </button>
                         <Link to="/" className="btn-outline">
                           {t('confirmation.backHome')}
                         </Link>
@@ -1714,6 +1911,14 @@ export function BookingPage() {
                         </a>
                       </div>
                       <p className="mt-5 text-[12px] text-muted">{t('confirmation.change')}</p>
+                      <div className="mt-4 rounded-2xl border border-line bg-white p-4 text-[12px] text-muted">
+                        <p className="font-semibold text-forest">{t('confirmation.receiptTitle')}</p>
+                        <p className="mt-1">
+                          {t('confirmation.paymentStatus')}: {paymentBadge.label} ·{' '}
+                          {payment?.reference ?? '—'}
+                        </p>
+                        <p className="mt-1">{t('confirmation.invoicePending')}</p>
+                      </div>
                     </>
                   ) : null}
                 </section>

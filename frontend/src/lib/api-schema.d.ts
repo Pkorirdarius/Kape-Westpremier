@@ -1805,6 +1805,7 @@ export interface components {
             /** Format: uuid */
             payment_public_id: string;
             payment_reference: string;
+            booking_id: number;
             booking_reference: string;
             guest_name: string;
             phone: string;
