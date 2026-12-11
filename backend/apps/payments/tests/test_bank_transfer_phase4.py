@@ -24,7 +24,7 @@ pytestmark = pytest.mark.django_db
 def _configure_bank():
     hs = HotelSetting.load()
     hs.bank_name = "Equity Bank Kenya"
-    hs.bank_account_name = "Kalya Hotel"
+    hs.bank_account_name = "Test Account"
     hs.bank_account_number = "0123456789"
     hs.bank_branch = "Kapenguria"
     hs.bank_instructions_en = "Use your booking reference as payment narration."

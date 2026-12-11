@@ -48,7 +48,7 @@ def notify_bank_transfer_instructions(payment: Payment) -> None:
             kind="bank_transfer_instructions",
             recipient=booking.phone,
             message=(
-                f"Kalya Hotel: pay KES {int(payment.amount)} to {context['bank'].get('bank_name','our bank')} "
+                f"{settings.HOTEL['NAME']}: pay KES {int(payment.amount)} to {context['bank'].get('bank_name','our bank')} "
                 f"using booking reference {booking.reference} as narration."
             ),
             entity=payment,
@@ -64,7 +64,7 @@ def notify_bank_transfer_reminder(payment: Payment) -> None:
         delta = booking.hold_expires_at - timezone.now()
         context["hours_left"] = max(1, int(delta.total_seconds() // 3600))
     send_templated_email(
-        subject=f"Reminder: complete your Kalya Hotel bank transfer ({booking.reference})",
+        subject=f"Reminder: complete your {settings.HOTEL['NAME']} bank transfer ({booking.reference})",
         to=[booking.email],
         template_txt="emails/bank_transfer_reminder.txt",
         template_html="emails/bank_transfer_reminder.html",
@@ -75,7 +75,7 @@ def notify_bank_transfer_reminder(payment: Payment) -> None:
             kind="bank_transfer_reminder",
             recipient=booking.phone,
             message=(
-                f"Kalya Hotel reminder: booking {booking.reference} is waiting for bank transfer. "
+                f"{settings.HOTEL['NAME']} reminder: booking {booking.reference} is waiting for bank transfer. "
                 f"Use {booking.reference} as narration before the hold expires."
             ),
             entity=payment,
@@ -99,7 +99,7 @@ def notify_bank_transfer_expired(payment: Payment) -> None:
             kind="bank_transfer_expired",
             recipient=booking.phone,
             message=(
-                f"Kalya Hotel: the payment window for booking {booking.reference} has expired. Please book again if you still need the room."
+                f"{settings.HOTEL['NAME']}: the payment window for booking {booking.reference} has expired. Please book again if you still need the room."
             ),
             entity=payment,
         )

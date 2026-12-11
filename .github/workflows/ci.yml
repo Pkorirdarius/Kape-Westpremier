@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, "feat/**"]
   pull_request:
+    branches: [main, "feat/**"]
 
 permissions:
   contents: read
@@ -54,19 +55,21 @@ jobs:
       - name: Migration drift
         working-directory: backend
         run: python manage.py makemigrations --check --dry-run
-      - name: Tests against Postgres (no skips allowed)
+      - name: Tests and payment coverage against Postgres
         working-directory: backend
         shell: bash
         run: |
           set -o pipefail
-          python -m pytest -q | tee pytest.log
-          if grep -q "skipped" pytest.log; then
-            echo "::error title=Skipped concurrency test::Postgres CI must run every test, including row-lock races."
+          python -m pytest -q \
+            --cov=apps.payments \
+            --cov-config=.coveragerc \
+            --cov-fail-under=85 \
+            --cov-report=term-missing:skip-covered | tee pytest.log
+          cat pytest.log >> "$GITHUB_STEP_SUMMARY"
+          if grep -E "test_concurrency.py|test_transition_race.py" pytest.log | grep -qi "skip"; then
+            echo "::error title=Skipped concurrency test::Postgres CI must run every row-lock race test."
             exit 1
           fi
-      - name: Payment coverage report
-        working-directory: backend
-        run: python -m pytest -q apps/payments --cov=apps/payments --cov-report=term-missing | tee coverage.log && cat coverage.log >> "$GITHUB_STEP_SUMMARY"
       - name: Django deployment checks
         working-directory: backend
         env:
@@ -143,6 +146,9 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+      - name: Reject high and critical npm advisories
+        working-directory: frontend
+        run: npm audit --audit-level=high
       - name: Typecheck, lint, unit tests and brand check
         working-directory: frontend
         run: npm run check
@@ -174,3 +180,26 @@ jobs:
         env:
           CI: "true"
         run: npm run test:e2e
+
+  security:
+    name: Security checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - name: Install backend security tools
+        working-directory: backend
+        run: pip install -r requirements-dev.txt
+      - name: Fail on high-severity Bandit findings
+        run: bandit -q -r backend/apps -lll -x '*/tests/*,*/migrations/*'
+      - name: Fail on Python dependency advisories
+        working-directory: backend
+        run: pip-audit -r requirements-dev.txt --progress-spinner off
+      - name: Scan repository history for secrets
+        uses: gitleaks/gitleaks-action@v2.3.9

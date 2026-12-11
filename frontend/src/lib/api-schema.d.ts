@@ -2365,6 +2365,7 @@ export interface components {
             status: string;
             service: string;
             database: boolean;
+            queue_worker: boolean;
             time: string;
         };
         /**

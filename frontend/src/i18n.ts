@@ -663,12 +663,16 @@ const entries: Record<string, Entry> = {
     sw: 'Tunaangalia malipo haya. Timu yetu imejulishwa na itakutumia barua pepe yatakapomalizika.',
   },
   'payment.check.state.unknown.title': {
-    en: "We couldn't find this payment",
-    sw: 'Hatukuweza kupata malipo haya',
+    en: 'Payment status unavailable',
+    sw: 'Hali ya malipo haipatikani',
   },
   'payment.check.state.unknown.text': {
     en: 'Check the details you entered, or contact the front desk with your booking reference.',
     sw: 'Angalia taarifa ulizoingiza, au wasiliana na mapokezi ukiwa na kumbukumbu ya nafasi yako.',
+  },
+  'payment.check.notFoundTitle': {
+    en: "We couldn't find this payment",
+    sw: 'Hatukuweza kupata malipo haya',
   },
   'payment.check.state.error.title': {
     en: "We couldn't check right now",
@@ -1740,7 +1744,7 @@ const entries: Record<string, Entry> = {
   },
 };
 
-const translations = entries as Record<string, Entry>;
+export const translations = entries as Record<string, Entry>;
 
 function readStoredLanguage(): Language | null {
   if (typeof window === 'undefined') {

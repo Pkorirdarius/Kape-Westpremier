@@ -383,7 +383,7 @@ def test_each_payment_method_uses_the_created_booking_total(api, golden_hotel, m
 
         hotel_settings = HotelSetting.load()
         hotel_settings.bank_name = "Test Bank"
-        hotel_settings.bank_account_name = "West Premier"
+        hotel_settings.bank_account_name = "Test Account"
         hotel_settings.bank_account_number = "0123456789"
         hotel_settings.bank_branch = "Kapenguria"
         hotel_settings.save()

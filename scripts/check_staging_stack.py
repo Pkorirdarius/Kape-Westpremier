@@ -38,7 +38,7 @@ REQUIREMENTS: list[tuple[str, tuple[str, ...]]] = [
     (
         "ops/backend.Dockerfile",
         (
-            "FROM python:3.13-slim",
+            "FROM python:3.14-slim",
             "COPY backend/requirements.txt",
             "pip install --no-cache-dir -r /app/requirements.txt",
             "COPY backend/ /app/",

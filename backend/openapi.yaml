@@ -5923,10 +5923,13 @@ components:
           type: string
         database:
           type: boolean
+        queue_worker:
+          type: boolean
         time:
           type: string
       required:
       - database
+      - queue_worker
       - service
       - status
       - time

@@ -22,6 +22,7 @@ class HealthSerializer(serializers.Serializer):
     status = serializers.CharField()
     service = serializers.CharField()
     database = serializers.BooleanField()
+    queue_worker = serializers.BooleanField()
     time = serializers.CharField()
 
 

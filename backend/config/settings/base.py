@@ -33,6 +33,7 @@ env = environ.Env(
     SENTRY_DSN=(str, ""),
     SENTRY_RELEASE=(str, ""),
     SENTRY_ENVIRONMENT=(str, ""),
+    BACKUP_HEARTBEAT_FILE=(str, ""),
 )
 
 for candidate in (REPO_ROOT / ".env", BASE_DIR / ".env"):
@@ -499,6 +500,7 @@ LOG_HANDLER = "json_console" if LOG_FORMAT == "json" else "console"
 SENTRY_DSN = env("SENTRY_DSN")
 SENTRY_RELEASE = env("SENTRY_RELEASE")
 SENTRY_ENVIRONMENT = env("SENTRY_ENVIRONMENT")
+BACKUP_HEARTBEAT_FILE = env("BACKUP_HEARTBEAT_FILE")
 
 LOGGING = {
     "version": 1,
