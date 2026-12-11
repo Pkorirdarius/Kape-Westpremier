@@ -3,7 +3,7 @@ import { useI18n } from '../i18n-context';
 import { useLocalizedNavigate } from '../lib/localizedRouting';
 import { addDaysISO, nightsBetween, todayISO } from '../utils';
 import { AmenityIcon } from './icons/AmenityIcon';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from './icons/icons';
 
 export function BookingSearchForm() {
   const { t } = useI18n();
