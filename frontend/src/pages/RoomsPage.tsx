@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Link } from '../components/LocalizedLink';
 import { usePageMeta } from '../components/Page';
+import { SHOW_TAX_INCLUDED_LABEL } from '../config/prices';
 import { useI18n } from '../i18n-context';
+import { useRooms } from '../lib/query/hooks';
 import { ROOMS, type RoomType } from '../types';
 import { AmenityIcon } from '../components/icons/AmenityIcon';
 
@@ -149,7 +151,15 @@ function roomPhotos(room: string, sources: PhotoSource[]): Array<{ src: string; 
   );
 }
 
-function RoomCard({ room, detail }: { room: RoomType; detail: RoomDetail }) {
+function RoomCard({
+  room,
+  detail,
+  fromPrice,
+}: {
+  room: RoomType;
+  detail: RoomDetail;
+  fromPrice: number | null | undefined;
+}) {
   const { t, formatMoney } = useI18n();
   const [activeImage, setActiveImage] = useState(0);
   const prefix = room.nameKey.replace('.name', '');
@@ -256,10 +266,13 @@ function RoomCard({ room, detail }: { room: RoomType; detail: RoomDetail }) {
               <div>
                 <p className="text-[11px] font-semibold text-muted">{t('common.from')}</p>
                 <p className="mt-0.5 text-2xl font-bold tracking-tight text-forest">
-                  KES {formatMoney(room.fromPrice)}{' '}
-                  <span className="text-[11px] font-semibold text-muted">{t('common.perNight')}</span>
+                  {fromPrice == null
+                    ? t('common.rateUnavailable')
+                    : `KES ${formatMoney(fromPrice)} ${t('common.perNight')}`}
                 </p>
-                <p className="mt-1 text-[11px] text-muted">{t('common.taxesIncluded')}</p>
+                {SHOW_TAX_INCLUDED_LABEL ? (
+                  <p className="mt-1 text-[11px] text-muted">{t('common.taxesIncluded')}</p>
+                ) : null}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link to={`/booking?room=${room.id}`} className="btn-primary btn-sm">
@@ -280,6 +293,7 @@ function RoomCard({ room, detail }: { room: RoomType; detail: RoomDetail }) {
 export function RoomsPage() {
   const { t } = useI18n();
   const { hash } = useLocation();
+  const roomsQuery = useRooms();
   usePageMeta(t('meta.rooms.title'), t('meta.rooms.description'));
 
   useEffect(() => {
@@ -340,7 +354,7 @@ export function RoomsPage() {
                 <span>{t('booking.bestRate')}</span>
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-muted">
-                {t('booking.freeCancelShort')}
+                {t('booking.cancellationTerms')}
               </p>
             </div>
           </div>
@@ -358,7 +372,15 @@ export function RoomsPage() {
           <div className="mt-12 flex flex-col gap-8">
             {ROOMS.map((room) => {
               const detail = ROOM_DETAILS.find((item) => item.id === room.id);
-              return detail ? <RoomCard key={room.id} room={room} detail={detail} /> : null;
+              const fromPrice = roomsQuery.data?.find((row) => row.slug === room.id)?.from_price;
+              return detail ? (
+                <RoomCard
+                  key={room.id}
+                  room={room}
+                  detail={detail}
+                  fromPrice={fromPrice}
+                />
+              ) : null;
             })}
           </div>
         </div>
@@ -368,7 +390,7 @@ export function RoomsPage() {
         <div className="container-page grid gap-6 md:grid-cols-3">
           {[
             { icon: 'wifi', title: 'amenities.wifi', text: 'rooms.wifi.text' },
-            { icon: 'free_cancellation', title: 'common.freeCancellation', text: 'summary.freeCancel' },
+            { icon: 'free_cancellation', title: 'common.cancellationPolicy', text: 'booking.cancellationTerms' },
             { icon: 'room_service', title: 'rooms.support.title', text: 'rooms.support.text' },
           ].map((item) => (
             <div key={item.title} className="flex items-start gap-3">

@@ -22,20 +22,26 @@ from apps.rooms.models import Room, RoomType
 pytestmark = pytest.mark.django_db
 
 
-# Confirmed hotel table: one-guest board supplement per room, per night.
+# Seeded board supplements produce these confirmed one-guest board rates.
 BOARDS = {
     "breakfast": (Decimal("1000.00"), "Bed & breakfast"),
     "half-board": (Decimal("2500.00"), "Half board"),
     "full-board": (Decimal("4000.00"), "Full board"),
 }
 
-# Confirmed one-guest base rates. Twin uses the Deluxe rate; En-suite is the
-# Executive Suite.
+# Twin uses the Deluxe rate; En-suite is the Executive Suite.
 ROOM_TYPES = {
     "superior": Decimal("6000.00"),
     "deluxe": Decimal("6000.00"),
     "twin": Decimal("6000.00"),
     "en-suite": Decimal("9000.00"),
+}
+
+BOARD_RATES = {
+    "superior": {"breakfast": 7000, "half-board": 8500, "full-board": 10000},
+    "deluxe": {"breakfast": 7000, "half-board": 8500, "full-board": 10000},
+    "twin": {"breakfast": 7000, "half-board": 8500, "full-board": 10000},
+    "en-suite": {"breakfast": 10000, "half-board": 11500, "full-board": 13000},
 }
 
 EXTRA_GUEST_PER_NIGHT = Decimal("1500.00")
@@ -86,8 +92,8 @@ def golden_hotel(db):
     return rooms, meals
 
 
-def _expected(base_rate: Decimal, supplement: Decimal, guests: int, nights: int):
-    board_total = (base_rate + supplement) * nights
+def _expected(board_rate: int, guests: int, nights: int):
+    board_total = board_rate * nights
     extra_total = EXTRA_GUEST_PER_NIGHT * max(0, guests - 1) * nights
     return int(board_total), int(extra_total), int(board_total + extra_total)
 
@@ -96,6 +102,7 @@ def _assert_breakdown(
     payload: dict,
     *,
     board_total: int,
+    board_rate: int,
     extra_total: int,
     guests: int,
     nights: int,
@@ -105,6 +112,7 @@ def _assert_breakdown(
     assert codes[0] == "board"
     assert lines[0]["amount"] == board_total
     assert lines[0]["nights"] == nights
+    assert lines[0]["unit_amount"] == board_rate
 
     if guests > 1:
         assert codes[1] == "extra_guest"
@@ -134,8 +142,8 @@ def test_golden_price_table_matches_every_booking_surface(
     room_type = rooms[slug]
     meal_plan = meals[board]
     base_rate = ROOM_TYPES[slug]
-    supplement = BOARDS[board][0]
-    board_total, extra_total, total = _expected(base_rate, supplement, guests, nights)
+    board_rate = BOARD_RATES[slug][board]
+    board_total, extra_total, total = _expected(board_rate, guests, nights)
 
     checkin = hotel_today() + timedelta(days=10)
     checkout = checkin + timedelta(days=nights)
@@ -167,7 +175,12 @@ def test_golden_price_table_matches_every_booking_surface(
     assert quote["cancellation_policy"]["cutoff_hours"] == CANCELLATION_CUTOFF_HOURS
     assert "24 hours before check-in" in quote["cancellation_policy"]["summary_en"]
     _assert_breakdown(
-        quote, board_total=board_total, extra_total=extra_total, guests=guests, nights=nights
+        quote,
+        board_total=board_total,
+        board_rate=board_rate,
+        extra_total=extra_total,
+        guests=guests,
+        nights=nights,
     )
 
     create_response = api.post(
@@ -195,7 +208,12 @@ def test_golden_price_table_matches_every_booking_surface(
     assert booking["discount_total"] == 0
     assert booking["total"] == total
     _assert_breakdown(
-        booking, board_total=board_total, extra_total=extra_total, guests=guests, nights=nights
+        booking,
+        board_total=board_total,
+        board_rate=board_rate,
+        extra_total=extra_total,
+        guests=guests,
+        nights=nights,
     )
 
     stored = Booking.objects.get(reference=reference)
@@ -231,6 +249,7 @@ def test_golden_price_table_matches_every_booking_surface(
     _assert_breakdown(
         confirmation,
         board_total=board_total,
+        board_rate=board_rate,
         extra_total=extra_total,
         guests=guests,
         nights=nights,
@@ -256,9 +275,8 @@ def test_season_rate_flows_through_quote_booking_and_payment(api, golden_hotel):
         active=True,
     )
 
-    board_total, extra_total, total = _expected(
-        Decimal("7000.00"), BOARDS["breakfast"][0], guests=2, nights=1
-    )
+    board_rate = 8000
+    board_total, extra_total, total = _expected(board_rate, guests=2, nights=1)
 
     quote_request = {
         "room_type": "superior",
@@ -277,6 +295,14 @@ def test_season_rate_flows_through_quote_booking_and_payment(api, golden_hotel):
     assert quote["accommodation_total"] == board_total
     assert quote["extra_guest_total"] == extra_total
     assert quote["total"] == total
+    _assert_breakdown(
+        quote,
+        board_total=board_total,
+        board_rate=board_rate,
+        extra_total=extra_total,
+        guests=2,
+        nights=1,
+    )
 
     create_response = api.post(
         "/api/v1/bookings/",
@@ -307,6 +333,95 @@ def test_season_rate_flows_through_quote_booking_and_payment(api, golden_hotel):
     )
     assert payment_response.status_code == 201, payment_response.content
     assert payment_response.json()["payment"]["amount"] == total
+    confirmation_response = api.get(
+        f"/api/v1/bookings/{booking['reference']}/", {"email": "amina@example.com"}
+    )
+    assert confirmation_response.status_code == 200, confirmation_response.content
+    confirmation = confirmation_response.json()
+    assert confirmation["total"] == total
+    assert confirmation["breakdown_lines"][0]["amount"] == board_total
+    _assert_breakdown(
+        confirmation,
+        board_total=board_total,
+        board_rate=board_rate,
+        extra_total=extra_total,
+        guests=2,
+        nights=1,
+    )
+
+
+@pytest.mark.parametrize("method", ["mpesa", "card", "bank_transfer"])
+def test_each_payment_method_uses_the_created_booking_total(api, golden_hotel, method):
+    checkin = hotel_today() + timedelta(days=10)
+    quote_request = {
+        "room_type": "superior",
+        "meal_plan": "breakfast",
+        "checkin": checkin.isoformat(),
+        "checkout": (checkin + timedelta(days=2)).isoformat(),
+        "guests": 2,
+    }
+    create_response = api.post(
+        "/api/v1/bookings/",
+        {
+            "quote": quote_request,
+            "first_name": "Amina",
+            "last_name": "Wanjiku",
+            "email": "amina@example.com",
+            "phone": "0712 345 678",
+            "language": "en",
+            "consent_privacy": True,
+        },
+        format="json",
+    )
+    assert create_response.status_code == 201, create_response.content
+    booking = create_response.json()["booking"]
+    expected_total = _expected(7000, guests=2, nights=2)[2]
+    assert booking["total"] == expected_total
+
+    if method == "bank_transfer":
+        from apps.common.models import HotelSetting
+
+        hotel_settings = HotelSetting.load()
+        hotel_settings.bank_name = "Test Bank"
+        hotel_settings.bank_account_name = "West Premier"
+        hotel_settings.bank_account_number = "0123456789"
+        hotel_settings.bank_branch = "Kapenguria"
+        hotel_settings.save()
+
+    payment_response = api.post(
+        f"/api/v1/payments/bookings/{booking['reference']}/",
+        {
+            "method": method,
+            "email": "amina@example.com",
+            "phone": "0712345678" if method == "mpesa" else "",
+        },
+        format="json",
+    )
+    assert payment_response.status_code == 201, payment_response.content
+    payment = payment_response.json()["payment"]
+    assert payment["amount"] == expected_total
+    assert int(Payment.objects.get(reference=payment["reference"]).amount) == expected_total
+
+
+@pytest.mark.parametrize(
+    ("slug", "expected"),
+    [
+        ("superior", 7000),
+        ("deluxe", 7000),
+        ("twin", 7000),
+        ("en-suite", 10000),
+    ],
+)
+def test_room_list_from_price_is_the_server_calculated_bb_rate(
+    api, golden_hotel, slug, expected
+):
+    rooms, _meals = golden_hotel
+    response = api.get("/api/v1/rooms/")
+
+    assert response.status_code == 200
+    room_payload = next(row for row in response.json() if row["slug"] == slug)
+    assert rooms[slug].from_price == expected
+    assert room_payload["from_price"] == expected
 
 
 def _next_monday(start: date) -> date:

@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n-context';
 import { useLocalizedNavigate } from '../lib/localizedRouting';
 import { addDaysISO, nightsBetween, todayISO } from '../utils';
+import { AmenityIcon } from './icons/AmenityIcon';
+import { ArrowRight } from 'lucide-react';
 
 export function BookingSearchForm() {
   const { t } = useI18n();
@@ -44,16 +46,12 @@ export function BookingSearchForm() {
         >
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <p className="inline-flex items-center gap-2 text-[12px] font-semibold text-forest">
-              <span className="material-symbols-outlined text-[18px] text-gold-deep" aria-hidden="true">
-                verified
-              </span>
+              <AmenityIcon name="free_cancellation" size={18} className="text-gold-deep" />
               <span>{t('booking.bestRate')}</span>
             </p>
             <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-              <span className="material-symbols-outlined text-[16px] text-forest" aria-hidden="true">
-                event_available
-              </span>
-              <span>{t('booking.freeCancelShort')}</span>
+              <AmenityIcon name="free_cancellation" size={16} className="text-forest" />
+              <span>{t('booking.cancellationTerms')}</span>
             </p>
           </div>
 
@@ -114,9 +112,7 @@ export function BookingSearchForm() {
             <div className="flex items-end">
               <button type="submit" className="btn-gold w-full whitespace-nowrap lg:w-auto">
                 <span>{t('common.checkAvailability')}</span>
-                <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
-                  arrow_forward
-                </span>
+                <ArrowRight size={19} aria-hidden="true" />
               </button>
             </div>
           </div>

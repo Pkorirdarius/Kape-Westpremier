@@ -6,6 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.utils import timezone
 
+from apps.common.models import HotelSetting
 from apps.common.policies import cancellation_policy_payload
 from apps.common.utils import as_kes_int, hotel_now, hotel_tz
 from apps.rates.models import LongStayDiscount, MealPlan, RatePlan, Season
@@ -26,6 +27,55 @@ def _kes(amount: Decimal | int) -> str:
 
 def _plural(count: int, singular: str, plural: str) -> str:
     return singular if count == 1 else plural
+
+
+def _board_rate(room_rate: Decimal, meal_plan: MealPlan) -> Decimal:
+    return room_rate + meal_plan.supplement_per_room_per_night
+
+
+def _tax_amounts(
+    subtotal: Decimal, *, tax_included: bool, tax_rate_percent: Decimal
+) -> tuple[Decimal, Decimal]:
+    tax_rate = Decimal(tax_rate_percent or 0)
+    if tax_included:
+        tax_total = (
+            subtotal - (subtotal * Decimal("100") / (Decimal("100") + tax_rate))
+            if tax_rate > 0
+            else Decimal("0")
+        ).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+        return tax_total, subtotal
+
+    tax_total = (subtotal * tax_rate / Decimal("100")).quantize(
+        Decimal("1"), rounding=ROUND_HALF_UP
+    )
+    return tax_total, subtotal + tax_total
+
+
+def starting_price_for_room_type(room_type: RoomType) -> int | None:
+    """Return the lowest active one-guest BB nightly price for guest listings."""
+
+    rate_plan = (
+        room_type.rate_plans.filter(active=True).order_by("sort_order", "id").first()
+    )
+    breakfast = MealPlan.objects.filter(code="breakfast", active=True).first()
+    if rate_plan is None or breakfast is None:
+        return None
+
+    today = hotel_now().date()
+    base_rates = [rate_plan.weekday_rate, rate_plan.weekend_rate]
+    for weekday_rate, weekend_rate in rate_plan.seasons.filter(
+        active=True, end_date__gte=today
+    ).values_list("weekday_rate", "weekend_rate"):
+        base_rates.extend((weekday_rate, weekend_rate))
+
+    subtotal = min(_board_rate(rate, breakfast) for rate in base_rates)
+    settings_obj = HotelSetting.load()
+    _tax_total, total = _tax_amounts(
+        subtotal,
+        tax_included=settings_obj.tax_included,
+        tax_rate_percent=settings_obj.tax_rate_percent,
+    )
+    return as_kes_int(total)
 
 
 @dataclass
@@ -176,6 +226,7 @@ def calculate_quote(
 
     accommodation = Decimal("0.00")
     nightly_rates: list[dict] = []
+    nightly_base_rates: list[Decimal] = []
     cursor = checkin
     while cursor < checkout:
         season = next(
@@ -194,6 +245,7 @@ def calculate_quote(
             rate = plan.weekend_rate if weekend else plan.weekday_rate
             label = plan.name
         accommodation += rate
+        nightly_base_rates.append(rate)
         nightly_rates.append(
             {
                 "date": cursor.isoformat(),
@@ -210,7 +262,8 @@ def calculate_quote(
     # not a separate "meals" add-on.
     extra_guests = max(0, guests - 1)
     room_base_total = accommodation
-    board_total = room_base_total + meal_plan.supplement_per_room_per_night * nights
+    board_rates = [_board_rate(rate, meal_plan) for rate in nightly_base_rates]
+    board_total = sum(board_rates, Decimal("0.00"))
     extra_guest_total = (
         meal_plan.extra_person_per_night * extra_guests * nights
     )
@@ -230,18 +283,11 @@ def calculate_quote(
 
     subtotal = board_total + extra_guest_total - discount_total
     tax_rate = Decimal(tax_rate_percent or 0)
-    if tax_included:
-        tax_total = (
-            subtotal - (subtotal * Decimal("100") / (Decimal("100") + tax_rate))
-            if tax_rate > 0
-            else Decimal("0")
-        ).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
-        total = subtotal
-    else:
-        tax_total = (subtotal * tax_rate / Decimal("100")).quantize(
-            Decimal("1"), rounding=ROUND_HALF_UP
-        )
-        total = subtotal + tax_total
+    tax_total, total = _tax_amounts(
+        subtotal,
+        tax_included=tax_included,
+        tax_rate_percent=tax_rate,
+    )
 
     # Build the guest-facing breakdown once, on the server.  The frontend and
     # every document render these lines verbatim; they never recompute prices.
@@ -252,10 +298,6 @@ def calculate_quote(
     night_word_en = _plural(nights, "night", "nights")
     night_word_sw = "usiku"
 
-    board_rates = [
-        Decimal(str(entry["rate"])) + meal_plan.supplement_per_room_per_night
-        for entry in nightly_rates
-    ]
     uniform_board_rate = (
         board_rates[0] if board_rates and all(rate == board_rates[0] for rate in board_rates) else None
     )

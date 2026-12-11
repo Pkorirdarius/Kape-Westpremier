@@ -19,10 +19,6 @@ export type PageId =
 export interface RoomType {
   id: string;
   nameKey: string;
-  /** Room-only nightly base used by the quote fallback. */
-  price: number;
-  /** Nightly bed-and-breakfast total for one guest, shown to guests. */
-  fromPrice: number;
   sleeps: number;
   bedKey: string;
   image: string;
@@ -33,8 +29,6 @@ export const ROOMS: RoomType[] = [
   {
     id: 'superior',
     nameKey: 'room.superior.name',
-    price: 6000,
-    fromPrice: 7000,
     sleeps: 2,
     bedKey: 'room.superior.bed',
     image: '/images/room-superior-3.webp',
@@ -43,8 +37,6 @@ export const ROOMS: RoomType[] = [
   {
     id: 'deluxe',
     nameKey: 'room.deluxe.name',
-    price: 6000,
-    fromPrice: 7000,
     sleeps: 2,
     bedKey: 'room.deluxe.bed',
     image: '/images/room-deluxe-2.webp',
@@ -53,8 +45,6 @@ export const ROOMS: RoomType[] = [
   {
     id: 'twin',
     nameKey: 'room.twin.name',
-    price: 6000,
-    fromPrice: 7000,
     sleeps: 2,
     bedKey: 'room.twin.bed',
     image: '/images/room-twin-4.webp',
@@ -63,8 +53,6 @@ export const ROOMS: RoomType[] = [
   {
     id: 'en-suite',
     nameKey: 'room.ensuite.name',
-    price: 9000,
-    fromPrice: 10000,
     sleeps: 2,
     bedKey: 'room.ensuite.bed',
     image: '/images/room-mara.webp',
@@ -77,17 +65,13 @@ export type MealPlanId = 'room-only' | 'breakfast' | 'dinner' | 'half-board' | '
 export interface MealPlan {
   id: MealPlanId;
   labelKey: string;
-  /** Board supplement for one guest, per room per night. */
-  supplement: number;
-  /** Added per night for each guest beyond the first. */
-  extraPerson: number;
   noteKey: string;
 }
 
 export const MEAL_PLANS: MealPlan[] = [
-  { id: 'room-only', labelKey: 'meal.roomOnly', supplement: 0, extraPerson: 0, noteKey: 'meal.roomOnlyNote' },
-  { id: 'breakfast', labelKey: 'meal.breakfast', supplement: 1000, extraPerson: 1500, noteKey: 'meal.breakfastNote' },
-  { id: 'dinner', labelKey: 'meal.dinner', supplement: 1800, extraPerson: 1500, noteKey: 'meal.dinnerNote' },
-  { id: 'half-board', labelKey: 'meal.halfBoard', supplement: 2500, extraPerson: 1500, noteKey: 'meal.halfBoardNote' },
-  { id: 'full-board', labelKey: 'meal.fullBoard', supplement: 4000, extraPerson: 1500, noteKey: 'meal.fullBoardNote' },
+  { id: 'room-only', labelKey: 'meal.roomOnly', noteKey: 'meal.roomOnlyNote' },
+  { id: 'breakfast', labelKey: 'meal.breakfast', noteKey: 'meal.breakfastNote' },
+  { id: 'dinner', labelKey: 'meal.dinner', noteKey: 'meal.dinnerNote' },
+  { id: 'half-board', labelKey: 'meal.halfBoard', noteKey: 'meal.halfBoardNote' },
+  { id: 'full-board', labelKey: 'meal.fullBoard', noteKey: 'meal.fullBoardNote' },
 ];

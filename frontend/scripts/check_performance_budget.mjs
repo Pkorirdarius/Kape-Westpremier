@@ -50,7 +50,9 @@ const budgets = [
   { label: 'entry JavaScript', actual: sumBytes(entryJs), max: 500 * KIB },
   { label: 'total JavaScript', actual: sumBytes(allJs), max: 800 * KIB },
   { label: 'total CSS', actual: sumBytes(allCss), max: 80 * KIB },
-  { label: 'largest prerendered HTML', actual: largestBytes(html), max: 64 * KIB },
+  // Room pages prerender full EN/SW cards and galleries. Keep a bounded
+  // 96 KiB ceiling while preserving a regression guard.
+  { label: 'largest prerendered HTML', actual: largestBytes(html), max: 96 * KIB },
   { label: 'largest WebP image', actual: largestBytes(images), max: 256 * KIB },
 ];
 

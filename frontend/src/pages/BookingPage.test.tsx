@@ -45,7 +45,7 @@ const availability = [
     available_rooms: 2,
     sleeps: 2,
     fits_guests: true,
-    from_price: 8500,
+    from_price: 7000,
   },
   {
     room_type: 'deluxe',
@@ -53,7 +53,7 @@ const availability = [
     available_rooms: 5,
     sleeps: 2,
     fits_guests: true,
-    from_price: 12800,
+    from_price: 7000,
   },
   {
     room_type: 'en-suite',
@@ -61,7 +61,7 @@ const availability = [
     available_rooms: 3,
     sleeps: 2,
     fits_guests: true,
-    from_price: 18500,
+    from_price: 10000,
   },
 ];
 
@@ -293,6 +293,9 @@ describe('BookingPage', () => {
     expect(screen.getAllByText('Extra guest').length).toBeGreaterThan(0);
     expect(screen.getAllByText('KES 3,000').length).toBeGreaterThan(0);
     expect(screen.getAllByText('KES 17,000').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Meals')).not.toBeInTheDocument();
+    expect(screen.queryByText(/\+ KES \d/)).not.toBeInTheDocument();
+    expect(screen.getAllByText('Full amount payable today').length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole('button', { name: /pay & confirm booking/i }));
 
@@ -359,6 +362,22 @@ describe('BookingPage', () => {
 
     expect(screen.queryByRole('radio', { name: /Dinner, bed & breakfast/ })).toBeNull();
     expect(screen.getByRole('radio', { name: /Breakfast included/ })).toBeInTheDocument();
+  });
+
+  it('shows the full bank-transfer balance without calling it payable today', async () => {
+    vi.stubGlobal('fetch', mockFetch());
+    const user = userEvent.setup();
+    renderBookingPage();
+
+    await reachStepTwo(user);
+    await reachStepFour(user);
+    await user.click(screen.getByRole('radio', { name: /Bank transfer/ }));
+
+    expect(screen.getByText('Full amount due by bank transfer')).toBeInTheDocument();
+    expect(
+      screen.getByText('No payment is taken online today. Transfer the full booking amount using the bank instructions.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Full amount payable today')).not.toBeInTheDocument();
   });
 
   it('uses the same sold-out wording for a zero-availability row', async () => {

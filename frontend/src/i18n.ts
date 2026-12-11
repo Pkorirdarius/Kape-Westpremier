@@ -21,6 +21,8 @@ const entries: Record<string, Entry> = {
   'common.from': { en: 'From', sw: 'Kuanzia' },
   'common.perNight': { en: 'per night', sw: 'kwa usiku' },
   'common.freeCancellation': { en: 'Free cancellation', sw: 'Kughairi bila malipo' },
+  'common.cancellationPolicy': { en: 'Cancellation policy', sw: 'Sera ya kughairi' },
+  'common.rateUnavailable': { en: 'Rate unavailable', sw: 'Bei haipatikani' },
   'common.taxesIncluded': { en: 'VAT & service charge included', sw: 'VAT na ada ya huduma imejumuishwa' },
   'common.guests': { en: 'Guests', sw: 'Wageni' },
   'common.night': { en: 'night', sw: 'usiku' },
@@ -111,7 +113,10 @@ const entries: Record<string, Entry> = {
   'booking.rooms': { en: 'Rooms', sw: 'Vyumba' },
   'booking.room1': { en: '1 room', sw: 'Chumba 1' },
   'booking.bestRate': { en: 'Best rate guaranteed', sw: 'Bei bora imehakikishiwa' },
-  'booking.freeCancelShort': { en: 'Free cancellation up to 24 hours', sw: 'Kughairi bila malipo hadi saa 24' },
+  'booking.cancellationTerms': {
+    en: 'Cancellation terms are shown with your quote.',
+    sw: 'Masharti ya kughairi yanaonyeshwa pamoja na bei yako.',
+  },
 
   'home.hero.eyebrow': { en: '{town}, {county} · Since 2026', sw: '{town}, {county} · Tangu 2026' },
   'home.hero.title': { en: 'A warm welcome in the heart of {town}.', sw: 'Karibu sana katikati ya {town}.' },
@@ -119,8 +124,6 @@ const entries: Record<string, Entry> = {
     en: 'Quiet rooms, sumptuous food and a team that knows your name. {shortName} is a calm base for NGO teams, business travellers and neighbours from across {county}.',
     sw: 'Vyumba vya utulivu, chakula kitamu sana na timu inayojua jina lako. {shortName} ni kituo tulivu kwa timu za NGO, wasafiri wa biashara na majirani kote {county}.',
   },
-  'home.hero.rating': { en: '4.8 out of 5', sw: '4.8 kati ya 5' },
-  'home.hero.ratingLabel': { en: '386 Google reviews', sw: 'Maoni 386 ya Google' },
   'home.hero.frontDesk': { en: '24/7 front desk', sw: 'Mapokezi saa 24' },
   'home.hero.parking': { en: 'Secure parking', sw: 'Maegesho salama' },
   'home.hero.slidesLabel': { en: 'Take a look around', sw: 'Tazama pande zote' },
@@ -183,8 +186,8 @@ const entries: Record<string, Entry> = {
   },
   'home.why.cancel.title': { en: 'Free cancellation', sw: 'Kughairi bila malipo' },
   'home.why.cancel.text': {
-    en: 'Plans change. Cancel up to 24 hours before arrival with no hidden fees.',
-    sw: 'Mipango hubadilika. Ghairi hadi saa 24 kabla ya kuwasili bila ada za siri.',
+    en: 'Review the cancellation terms for your dates before confirming your stay.',
+    sw: 'Kagua masharti ya kughairi ya tarehe zako kabla ya kuthibitisha kukaa kwako.',
   },
   'home.why.pay.title': { en: 'Pay with M-Pesa or card', sw: 'Lipa kwa M-Pesa au kadi' },
   'home.why.pay.text': {
@@ -330,8 +333,6 @@ const entries: Record<string, Entry> = {
 
   'home.reviews.eyebrow': { en: 'Guest reviews', sw: 'Maoni ya wageni' },
   'home.reviews.title': { en: 'Loved by people who travel for work — and for life.', sw: 'Inapendwa na wanaosafiri kwa kazi — na kwa maisha.' },
-  'home.reviews.rating': { en: '4.8', sw: '4.8' },
-  'home.reviews.count': { en: '386 Google reviews', sw: 'Maoni 386 ya Google' },
   'home.reviews.link': { en: 'Read on Google', sw: 'Soma kwenye Google' },
   'home.reviews.verified': { en: 'Verified Google review', sw: 'Maoni yaliyothibitishwa ya Google' },
   'review.wanjiku.quote': { en: 'I stayed three nights for a field visit. The Wi-Fi never dropped, the desk was proper, and the team remembered how I take my tea.', sw: 'Nilikaa usiku tatu kwa ziara ya shambani. Wi-Fi haikukatika, dawati lilikuwa la kufaa, na timu ilikumbuka ninywavyo chai.' },
@@ -366,14 +367,13 @@ const entries: Record<string, Entry> = {
     sw: 'Aina nne za vyumba, kiwango kimoja: WiFi imara, TV janja na timu inayopokea simu.',
   },
   'rooms.note': {
-    en: 'Board rates include one guest and VAT. Each additional guest adds KES 1,500 per night.',
-    sw: 'Bei za bweni ni kwa mgeni mmoja na zinajumuisha VAT. Kila mgeni wa ziada analipa KES 1,500 kwa usiku.',
+    en: 'Rates shown are per room per night for one guest. Any additional guest charge will appear in your quote.',
+    sw: 'Bei zinazoonyeshwa ni za chumba kwa usiku kwa mgeni mmoja. Ada ya mgeni wa ziada itaonekana kwenye bei yako.',
   },
   'rooms.amenities': { en: 'In the room', sw: 'Ndani ya chumba' },
   'rooms.gallery': { en: 'View gallery', sw: 'Tazama picha' },
   'rooms.galleryLabel': { en: 'Room photo gallery', sw: 'Picha za chumba' },
   'rooms.photoLabel': { en: 'Show photo {index}', sw: 'Onyesha picha {index}' },
-  'rooms.freeCancel': { en: 'Free cancellation up to 24 hours before arrival', sw: 'Kughairi bila malipo hadi saa 24 kabla ya kuwasili' },
   'rooms.help.title': { en: 'Not sure which room fits?', sw: 'Hujui chumba kinachofaa?' },
   'rooms.help.text': {
     en: 'Tell us how long you are staying and what you need to get done. We will recommend the right room.',
@@ -424,8 +424,8 @@ const entries: Record<string, Entry> = {
   'booking.eyebrow': { en: 'Book direct', sw: 'Weka nafasi moja kwa moja' },
   'booking.title': { en: 'Your stay, step by step.', sw: 'Kukaa kwako, hatua kwa hatua.' },
   'booking.text': {
-    en: 'Best rate guaranteed. Free cancellation up to 24 hours before arrival. Pay by M-Pesa, card or bank transfer.',
-    sw: 'Bei bora imehakikishiwa. Kughairi bila malipo hadi saa 24 kabla ya kuwasili. Lipa kwa M-Pesa, kadi au uhamisho wa benki.',
+    en: 'Choose your room and board. Your cancellation terms and full amount are shown before payment.',
+    sw: 'Chagua chumba na mpango wa chakula. Masharti ya kughairi na kiasi chote vitaonyeshwa kabla ya malipo.',
   },
   'step.dates': { en: 'Dates', sw: 'Tarehe' },
   'step.room': { en: 'Room', sw: 'Chumba' },
@@ -456,9 +456,6 @@ const entries: Record<string, Entry> = {
   'meal.halfBoardNote': { en: 'Breakfast and dinner for one guest', sw: 'Kifungua kinywa na chakula cha jioni kwa mgeni mmoja' },
   'meal.fullBoard': { en: 'Full board', sw: 'Bweni kamili' },
   'meal.fullBoardNote': { en: 'Breakfast, lunch and dinner for one guest', sw: 'Kifungua kinywa, chakula cha mchana na jioni kwa mgeni mmoja' },
-  'meal.perRoomNight': { en: 'per room / night', sw: 'kwa chumba / usiku' },
-  'meal.extraGuest': { en: '+ KES {amount} per extra guest / night', sw: '+ KES {amount} kwa kila mgeni wa ziada / usiku' },
-  'meal.included': { en: 'Included', sw: 'Imejumuishwa' },
   'booking.step3.title': { en: 'Who is staying with us?', sw: 'Nani anakaa nasi?' },
   'booking.step3.text': { en: 'We will use these details for your confirmation and to prepare your room.', sw: 'Tutatumia taarifa hizi kwa uthibitisho wako na kuandaa chumba chako.' },
   'booking.step3.continue': { en: 'Continue to payment', sw: 'Endelea kwa malipo' },
@@ -687,16 +684,15 @@ const entries: Record<string, Entry> = {
   'summary.meal': { en: 'Meal plan', sw: 'Mpango wa chakula' },
   'summary.nights': { en: 'Nights', sw: 'Usiku' },
   'summary.roomTotal': { en: 'Accommodation & board', sw: 'Chumba na bodi' },
-  'summary.mealTotal': { en: 'Meals', sw: 'Chakula' },
   'summary.discount': { en: 'Long-stay discount', sw: 'Punguzo la kukaa muda mrefu' },
   'summary.taxes': { en: 'VAT & service charge', sw: 'VAT na ada ya huduma' },
   'summary.included': { en: 'Included', sw: 'Imejumuishwa' },
   'summary.total': { en: 'Total', sw: 'Jumla' },
-  'summary.payableToday': { en: 'Payable today', sw: 'Inayolipwa leo' },
-  'summary.dueByBankTransfer': { en: 'Due by bank transfer', sw: 'Inayolipwa kwa benki' },
+  'summary.payableToday': { en: 'Full amount payable today', sw: 'Kiasi chote kinalipwa leo' },
+  'summary.dueByBankTransfer': { en: 'Full amount due by bank transfer', sw: 'Kiasi chote kinalipwa kwa uhamisho wa benki' },
   'summary.bankNoChargeToday': {
-    en: 'No card or M-Pesa charge is made today.',
-    sw: 'Hakuna malipo ya kadi au M-Pesa yanayofanyika leo.',
+    en: 'No payment is taken online today. Transfer the full booking amount using the bank instructions.',
+    sw: 'Hakuna malipo yanayochukuliwa mtandaoni leo. Hamisha kiasi chote cha nafasi kwa kutumia maelekezo ya benki.',
   },
   'summary.priceOnContinue': {
     en: 'Your price appears when you continue to payment.',
@@ -705,12 +701,6 @@ const entries: Record<string, Entry> = {
   'summary.priceUnavailable': {
     en: 'We could not load the price for these dates.',
     sw: 'Hatukuweza kupata bei ya tarehe hizi.',
-  },
-  'summary.freeCancel': { en: 'Free cancellation before check-in', sw: 'Kughairi bila malipo kabla ya kuingia' },
-  'summary.freeCancelHours': { en: 'Free cancellation until {hours} hours before check-in.', sw: 'Kughairi bila malipo hadi saa {hours} kabla ya kuingia.' },
-  'summary.cancellationTerms': {
-    en: 'Within {hours} hours with notice: 50% refund. No-show: no refund.',
-    sw: 'Ndani ya saa {hours} ukiwajulisha: 50% hurejeshwa. Usipofika: hakuna kurejeshewa.',
   },
   'summary.help': { en: 'Need help? Call the front desk on 0724724298.', sw: 'Unahitaji msaada? Piga mapokezi kwa 0724724298.' },
   'summary.details': { en: 'Price details', sw: 'Maelezo ya bei' },
@@ -730,7 +720,6 @@ const entries: Record<string, Entry> = {
   'confirmation.confirmedText': { en: 'Your stay is confirmed. A confirmation email is on its way.', sw: 'Kukaa kwako kumethibitishwa. Barua pepe ya uthibitisho inakuja.' },
   'confirmation.heldText': { en: 'Your room is held. We will confirm as soon as the payment arrives.', sw: 'Chumba chako kimehifadhiwa. Tutathibitisha mara tu malipo yatakapofika.' },
   'confirmation.roomTotal': { en: 'Accommodation & board', sw: 'Chumba na bodi' },
-  'confirmation.mealTotal': { en: 'Meals', sw: 'Chakula' },
   'confirmation.pending': { en: 'Payment instructions sent by email', sw: 'Maelekezo ya malipo yametumwa kwa barua pepe' },
   'confirmation.manage': { en: 'Manage this booking', sw: 'Simamia nafasi hii' },
 
@@ -771,8 +760,8 @@ const entries: Record<string, Entry> = {
     sw: 'Kughairi bila malipo hadi {date}.',
   },
   'manage.cancelDeadlinePassed': {
-    en: 'The free cancellation deadline was {date}. Contact the front desk: with communication, a 50% refund of the total amount paid applies.',
-    sw: 'Muda wa kughairi bila malipo uliisha {date}. Wasiliana na mapokezi: ukijulisha, 50% ya jumla ya kiasi ulicholipwa hurejeshwa.',
+    en: 'The free cancellation deadline passed on {date}. Contact the front desk for options.',
+    sw: 'Muda wa kughairi bila malipo uliisha {date}. Wasiliana na mapokezi kuhusu chaguo zinazopatikana.',
   },
   'manage.cancel': { en: 'Cancel this booking', sw: 'Ghairi nafasi hii' },
   'manage.cancelConfirmTitle': { en: 'Cancel this booking?', sw: 'Ghairi nafasi hii?' },
@@ -1501,8 +1490,8 @@ const entries: Record<string, Entry> = {
   'journal.green.title': { en: 'A lighter footprint, slowly', sw: 'Nyayo nyepesi, polepole' },
   'journal.green.excerpt': { en: 'The small changes we have made this year — and the ones still to come.', sw: 'Mabadiliko madogo tuliyofanya mwaka huu — na yajayo.' },
   'article.longStay.body': {
-    en: 'Settle into a working rhythm. Stay four nights and the fourth is on us when you book direct — the same room, the same desk, the same team at the front desk.\n\nThe offer includes fibre Wi-Fi, daily housekeeping and free cancellation up to 24 hours before arrival. Breakfast can be added for KES 1,200 per person, per night.\n\nUse the code LONGSTAY when you book, or just choose four nights on the booking page and the rate adjusts automatically.',
-    sw: 'Jipange kwa mzunguko wa kazi. Kaa usiku nne na wa nne ni zawadi yetu ukiweka nafasi moja kwa moja — chumba kilekile, dawati lilelile, timu ileile ya mapokezi.\n\nOfa inajumuisha Wi-Fi ya fibre, usafi wa kila siku na kughairi bila malipo hadi saa 24 kabla ya kuwasili. Kifungua kinywa kinaweza kuongezwa kwa KES 1,200 kwa mtu, kwa usiku.\n\nTumia msimbo LONGSTAY unapoweka nafasi, au chagua usiku nne kwenye ukurasa wa kuweka nafasi na bei itabadilika yenyewe.',
+    en: 'Settle into a working rhythm. Stay four nights and the fourth is on us when you book direct — the same room, the same desk, the same team at the front desk.\n\nThe offer includes fibre Wi-Fi, daily housekeeping and cancellation terms shown before payment. Breakfast can be added for KES 1,200 per person, per night.\n\nUse the code LONGSTAY when you book, or just choose four nights on the booking page and the rate adjusts automatically.',
+    sw: 'Jipange kwa mzunguko wa kazi. Kaa usiku nne na wa nne ni zawadi yetu ukiweka nafasi moja kwa moja — chumba kilekile, dawati lilelile, timu ileile ya mapokezi.\n\nOfa inajumuisha Wi-Fi ya fibre, usafi wa kila siku na masharti ya kughairi yanayoonyeshwa kabla ya malipo. Kifungua kinywa kinaweza kuongezwa kwa KES 1,200 kwa mtu, kwa usiku.\n\nTumia msimbo LONGSTAY unapoweka nafasi, au chagua usiku nne kwenye ukurasa wa kuweka nafasi na bei itabadilika yenyewe.',
   },
   'article.ngo.body': {
     en: 'Field teams need a reliable base: secure parking, a generator that keeps the WiFi on, and a front desk that answers at 5am.\n\nNGO staff receive 15% off our Superior Rooms all year. Show your NGO ID at check-in. We can issue a single invoice for a group and hold rooms with a purchase order.\n\nFor teams of five or more, ask about our meeting-room bundle with {hallName} and working lunch.',
@@ -1572,18 +1561,18 @@ const entries: Record<string, Entry> = {
   // need a marketing review before launch (see docs/LAUNCH-CHECKLIST.md).
   'meta.home.title': { en: '{name} — A warm welcome in {town}, {county}', sw: '{name} — Karibu kwenye utulivu wa {town}, {county}' },
   'meta.home.description': {
-    en: '{name} is a warm, independent hotel in {town}, {county} for NGO teams, business travellers and local residents. Book direct for the best rate, free cancellation and M-Pesa payment.',
-    sw: '{name} ni hoteli huru yenye ukarimu huko {town}, {county} kwa timu za NGO, wasafiri wa biashara na wakazi wa eneo. Weka nafasi moja kwa moja kwa bei bora, kughairi bure na malipo ya M-Pesa.',
+    en: '{name} is a warm, independent hotel in {town}, {county} for NGO teams, business travellers and local residents. Book direct and review your cancellation terms before payment.',
+    sw: '{name} ni hoteli huru yenye ukarimu huko {town}, {county} kwa timu za NGO, wasafiri wa biashara na wakazi wa eneo. Weka nafasi moja kwa moja na ukague masharti ya kughairi kabla ya malipo.',
   },
   'meta.rooms.title': { en: 'Rooms — {name}, {town}', sw: 'Vyumba — {name}, {town}' },
   'meta.rooms.description': {
-    en: 'Four room types at {name} in {town}: Superior Room, Deluxe Room, Twin Room and En-suite Room. Strong WiFi, free cancellation and direct-booking rates.',
-    sw: 'Aina nne za vyumba kwenye {name} huko {town}: Superior, Deluxe, Twin na En-suite. WiFi imara, kughairi bure na bei za moja kwa moja.',
+    en: 'Four room types at {name} in {town}: Superior Room, Deluxe Room, Twin Room and En-suite Room. Strong WiFi and direct-booking rates with cancellation terms shown before payment.',
+    sw: 'Aina nne za vyumba kwenye {name} huko {town}: Superior, Deluxe, Twin na En-suite. WiFi imara na bei za moja kwa moja; masharti ya kughairi yanaonyeshwa kabla ya malipo.',
   },
   'meta.booking.title': { en: 'Book Direct — {name}, {town}', sw: 'Weka Nafasi Moja kwa Moja — {name}, {town}' },
   'meta.booking.description': {
-    en: 'Book direct with {name} in {town}. Best rate guaranteed, free cancellation up to 24 hours and M-Pesa, card or bank payment.',
-    sw: 'Weka nafasi moja kwa moja na {name} huko {town}. Bei bora imehakikishiwa, kughairi bure hadi saa 24 na malipo ya M-Pesa, kadi au benki.',
+    en: 'Book direct with {name} in {town}. Review your cancellation terms and full booking amount before paying by M-Pesa, card or bank transfer.',
+    sw: 'Weka nafasi moja kwa moja na {name} huko {town}. Kagua masharti ya kughairi na kiasi chote cha nafasi kabla ya kulipa kwa M-Pesa, kadi au uhamisho wa benki.',
   },
   'meta.manage.title': { en: 'Manage your booking — {name}', sw: 'Simamia nafasi yako — {name}' },
   'meta.manage.description': {

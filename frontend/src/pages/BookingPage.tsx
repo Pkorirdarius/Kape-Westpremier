@@ -337,7 +337,10 @@ export function BookingPage() {
     { enabled: step === 2 },
   );
   const availabilityByRoom = useMemo(() => {
-    const rows = new Map<string, { available_rooms: number; fits_guests: boolean }>();
+    const rows = new Map<
+      string,
+      { available_rooms: number; fits_guests: boolean; from_price: number | null }
+    >();
     for (const row of availabilityQuery.data ?? []) {
       rows.set(row.room_type, row);
     }
@@ -400,11 +403,6 @@ export function BookingPage() {
   const total = booking?.total ?? activeQuote?.total ?? null;
   const hasTotal = total !== null;
   const taxIncluded = activeQuote?.tax_included ?? booking?.tax_included ?? false;
-  const cutoffHours =
-    activeQuote?.cancellation_cutoff_hours ??
-    booking?.cancellation_cutoff_hours ??
-    settingsQuery.data?.cancellation_cutoff_hours ??
-    24;
   const cancellationPolicy =
     activeQuote?.cancellation_policy ??
     booking?.cancellation_policy ??
@@ -413,7 +411,7 @@ export function BookingPage() {
     ? language === 'sw'
       ? cancellationPolicy.summary_sw
       : cancellationPolicy.summary_en
-    : `${t('summary.freeCancelHours', { hours: cutoffHours })} ${t('summary.cancellationTerms', { hours: cutoffHours })}`;
+    : '';
   const reference = booking?.reference ?? '';
   const nightLabel = nights === 1 ? t('common.night') : t('common.nights');
   const money = (amount: number) => `KES ${formatMoney(amount)}`;
@@ -881,7 +879,7 @@ export function BookingPage() {
                 <span className="material-symbols-outlined text-[14px] text-gold-deep" aria-hidden="true">
                   event_available
                 </span>
-                <span>{t('booking.freeCancelShort')}</span>
+                <span>{t('booking.cancellationTerms')}</span>
               </span>
             </div>
           </div>
@@ -1040,17 +1038,19 @@ export function BookingPage() {
                     </div>
                   </div>
 
-                  <div className="mt-5 flex items-start gap-3 rounded-2xl bg-forest-50 p-4">
-                    <span className="material-symbols-outlined text-[20px] text-forest" aria-hidden="true">
-                      event_available
-                    </span>
-                    <div>
-                      <p className="text-[13px] font-bold text-forest">{t('common.freeCancellation')}</p>
-                      <p className="mt-1 text-[12px] leading-relaxed text-muted">
-                        {cancellationNotice}
-                      </p>
+                  {cancellationNotice ? (
+                    <div className="mt-5 flex items-start gap-3 rounded-2xl bg-forest-50 p-4">
+                      <span className="material-symbols-outlined text-[20px] text-forest" aria-hidden="true">
+                        event_available
+                      </span>
+                      <div>
+                        <p className="text-[13px] font-bold text-forest">{t('common.freeCancellation')}</p>
+                        <p className="mt-1 text-[12px] leading-relaxed text-muted">
+                          {cancellationNotice}
+                        </p>
+                      </div>
                     </div>
-                  </div>
+                  ) : null}
 
                   <div className="mt-7 flex items-center justify-between gap-3">
                     <p className="hidden text-[12px] text-muted sm:block">
@@ -1115,7 +1115,9 @@ export function BookingPage() {
                               <div className="flex flex-wrap items-start justify-between gap-1">
                                 <p className="text-[14px] font-bold text-forest">{t(item.nameKey)}</p>
                                 <p className="text-[13px] font-bold text-forest">
-                                  KES {formatMoney(item.fromPrice)}
+                                  {availability?.from_price == null
+                                    ? t('common.rateUnavailable')
+                                    : `KES ${formatMoney(availability.from_price)}`}
                                 </p>
                               </div>
                               <p className="mt-1 text-[11px] text-muted">
@@ -1180,25 +1182,6 @@ export function BookingPage() {
                                 <p className="text-[13px] font-bold text-forest">{t(plan.labelKey)}</p>
                                 <p className="mt-0.5 text-[11px] text-muted">{t(plan.noteKey)}</p>
                               </div>
-                              {plan.supplement === 0 ? (
-                                <p className="shrink-0 text-[12px] font-bold text-muted">
-                                  {t('meal.included')}
-                                </p>
-                              ) : (
-                                <p className="shrink-0 text-right text-[12px] font-bold text-forest">
-                                  + KES {formatMoney(plan.supplement)}
-                                  <span className="block text-[9px] font-semibold text-muted">
-                                    {t('meal.perRoomNight')}
-                                  </span>
-                                  {plan.extraPerson > 0 ? (
-                                    <span className="block text-[9px] font-semibold text-muted">
-                                      {t('meal.extraGuest', {
-                                        amount: formatMoney(plan.extraPerson),
-                                      })}
-                                    </span>
-                                  ) : null}
-                                </p>
-                              )}
                             </div>
                           </label>
                         );
@@ -2026,12 +2009,14 @@ export function BookingPage() {
                     {quoteError}
                   </div>
                 ) : null}
-                <div className="mt-4 flex items-start gap-2 rounded-xl bg-gold-pale p-3 text-[11px] leading-relaxed text-gold-deep">
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    event_available
-                  </span>
-                  <span>{cancellationNotice}</span>
-                </div>
+                {cancellationNotice ? (
+                  <div className="mt-4 flex items-start gap-2 rounded-xl bg-gold-pale p-3 text-[11px] leading-relaxed text-gold-deep">
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      event_available
+                    </span>
+                    <span>{cancellationNotice}</span>
+                  </div>
+                ) : null}
                 <p className="mt-4 text-[11px] leading-relaxed text-muted">{t('summary.help')}</p>
                 <span className="sr-only">{HOTEL.contact.email}</span>
               </div>

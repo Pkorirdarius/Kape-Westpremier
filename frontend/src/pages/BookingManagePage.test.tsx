@@ -46,6 +46,13 @@ function bookingBody(overrides: Record<string, unknown> = {}) {
     discount_total: 0,
     total: 19400,
     cancellation_cutoff_hours: 24,
+    cancellation_policy: {
+      cutoff_hours: 24,
+      summary_en:
+        'Free cancellation until 24 hours before check-in. Within 24 hours with notice: 50% refund. No-show: no refund.',
+      summary_sw:
+        'Kughairi bila malipo hadi saa 24 kabla ya kuingia. Ndani ya saa 24 ukiwajulisha: 50% hurejeshwa. Usipofika: hakuna kurejeshewa.',
+    },
     free_cancellation_until: '2027-11-29T14:00:00Z',
     hold_expires_at: null,
     can_cancel: true,
@@ -224,7 +231,7 @@ describe('BookingManagePage', () => {
 
     await lookup(user);
 
-    expect(await screen.findByText(/The free cancellation deadline was/)).toBeInTheDocument();
+    expect(await screen.findByText(/deadline passed on/)).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Cancel this booking' }),
     ).not.toBeInTheDocument();

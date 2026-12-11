@@ -13,19 +13,38 @@ test.describe('room imagery and icons', () => {
 
       const leaks = await page.locator('body *').evaluateAll((elements) =>
         elements
-          .map((element) => element.childNodes)
+          .map((element) => ({
+            element,
+            nodes: element.childNodes,
+          }))
           .flatMap((nodes) =>
-            Array.from(nodes)
+            Array.from(nodes.nodes)
               .filter((node) => node.nodeType === Node.TEXT_NODE)
-              .map((node) => node.textContent?.trim() ?? ''),
+              .map((node) => ({
+                text: node.textContent?.trim() ?? '',
+                html: nodes.element.outerHTML.slice(0, 240),
+              })),
           )
           .filter(
-            (text) =>
+            ({ text }) =>
               /^[A-Z_]{4,}$/.test(text) ||
               /[a-z]+_[a-z_]+/.test(text),
           ),
       );
       expect(leaks).toEqual([]);
+    }
+  });
+
+  test('room cards stay within 320, 375, 768 and 1280 px widths', async ({ page }) => {
+    await installApiMocks(page);
+
+    for (const width of [320, 375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoApp(page, '/rooms');
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(1);
     }
   });
 });
