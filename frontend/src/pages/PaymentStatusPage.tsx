@@ -314,6 +314,10 @@ export function PaymentStatusPage({ intent }: PaymentStatusPageProps) {
     Boolean(contact) &&
     !checking &&
     (attempts >= MAX_ATTEMPTS || Boolean(checkError) || viewOutcome !== 'pending');
+  const stateTitleKey =
+    checkError?.kind === 'not_found'
+      ? 'payment.check.notFoundTitle'
+      : `payment.check.state.${viewOutcome}.title`;
 
   return (
     <>
@@ -415,7 +419,7 @@ export function PaymentStatusPage({ intent }: PaymentStatusPageProps) {
                       tabIndex={-1}
                       className="heading-sm mt-2 outline-none"
                     >
-                      {t(`payment.check.state.${viewOutcome}.title`)}
+                      {t(stateTitleKey)}
                     </h2>
                     <p className="mt-2 text-sm leading-relaxed text-muted">
                       {checkError?.message ?? t(`payment.check.state.${viewOutcome}.text`)}

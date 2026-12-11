@@ -10,7 +10,15 @@ import { setLanguage } from './i18n';
 import { I18nProvider } from './i18n-context';
 import { createQueryClient } from './lib/query/queryClient';
 
-const PUBLIC_PAGES = ['/', '/rooms', '/facilities', '/offers', '/contact', '/booking'];
+const PUBLIC_PAGES = [
+  '/',
+  '/rooms',
+  '/facilities',
+  '/offers',
+  '/contact',
+  '/booking',
+  '/dashboard',
+];
 const LANGUAGES = [
   { prefix: '', language: 'en' as const },
   { prefix: '/sw', language: 'sw' as const },

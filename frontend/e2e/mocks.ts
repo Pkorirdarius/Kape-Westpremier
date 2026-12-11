@@ -9,12 +9,13 @@ import type { Page, Request, Route } from '@playwright/test';
 export const TEST_BOOKING_REFERENCE = 'WP-E2E-0001';
 export const TEST_PAYMENT_REFERENCE = 'PAY-E2E-0001';
 
-export type PaymentStatus = 'pending' | 'succeeded' | 'failed';
+export type PaymentStatus = 'pending' | 'succeeded' | 'failed' | 'cancelled' | 'expired';
 export type StaffRole = 'front_desk' | 'director' | 'marketing';
 
 export interface ApiCall {
   method: string;
   path: string;
+  query?: string;
   body?: unknown;
 }
 
@@ -27,6 +28,10 @@ export interface ApiMockOptions {
   bookingStatus?: string;
   /** Status of the payment returned by poll/initiate calls. */
   paymentStatus?: PaymentStatus;
+  /** Status returned for the gym day-pass payment poll. */
+  gymPaymentStatus?: PaymentStatus;
+  /** Status returned after hosted-card return/cancel verification. */
+  cardReturnStatus?: PaymentStatus;
   /** Return 404 for guest booking lookup. */
   bookingNotFound?: boolean;
   /** Number of room bookings reported as received in the alert window. */
@@ -349,6 +354,8 @@ export async function installApiMocks(
     sandboxFailed: false,
     cancelled: false,
     paymentProvider: 'mpesa' as string,
+    gymPaymentStatus: options.gymPaymentStatus ?? 'succeeded',
+    gymPhone: '',
     rooms: [
       {
         id: 1,
@@ -387,10 +394,11 @@ export async function installApiMocks(
 
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
+    const url = new URL(request.url());
     const path = apiPath(request);
     const method = request.method();
     const body = readBody(request);
-    calls.push({ method, path, body });
+    calls.push({ method, path, query: url.search, body });
 
     if (path === '/auth/csrf/') {
       await route.fulfill({ status: 204 });
@@ -434,6 +442,99 @@ export async function installApiMocks(
         { id: 'room-only', name: 'Room only', supplement: 0 },
         { id: 'breakfast', name: 'Breakfast', supplement: 1200 },
       ]);
+      return;
+    }
+
+    if (method === 'GET' && path === '/facilities/gym/availability/') {
+      await json(route, 200, {
+        date: new URL(request.url()).searchParams.get('date') ?? dateFromNow(0),
+        remaining: 5,
+        price: 500,
+      });
+      return;
+    }
+
+    if (method === 'POST' && path === '/facilities/gym/day-passes/') {
+      const requestBody = (body ?? {}) as Record<string, unknown>;
+      state.gymPhone = String(requestBody.phone ?? '');
+      await json(route, 201, {
+        day_pass: {
+          reference: 'GYM-E2E-0001',
+          date: requestBody.date,
+          full_name: requestBody.full_name,
+          phone: state.gymPhone,
+          email: '',
+          amount: 500,
+          payment_method: 'mpesa',
+          payment_method_display: 'M-Pesa',
+          status: 'pending_payment',
+          status_display: 'Pending payment',
+          qr_token: null,
+          qr_url: null,
+          paid_at: null,
+          created_at: new Date().toISOString(),
+        },
+      });
+      return;
+    }
+
+    const gymInitiateMatch = path.match(/^\/payments\/gym\/day-passes\/([^/]+)\/$/);
+    if (method === 'POST' && gymInitiateMatch) {
+      await json(route, 201, {
+        payment: {
+          reference: 'PAY-GYM-E2E-0001',
+          purpose: 'gym_day_pass',
+          provider: 'mpesa',
+          status: 'pending',
+          amount: 500,
+          currency: 'KES',
+          failure_code: '',
+          failure_message: '',
+        },
+        message: 'Check your phone to approve the M-Pesa request.',
+        sandbox: true,
+      });
+      return;
+    }
+
+    if (method === 'GET' && path === '/payments/PAY-GYM-E2E-0001/') {
+      const status = state.gymPaymentStatus;
+      await json(route, 200, {
+        reference: 'PAY-GYM-E2E-0001',
+        purpose: 'gym_day_pass',
+        provider: 'mpesa',
+        status,
+        amount: 500,
+        currency: 'KES',
+        failure_code: status === 'failed' ? '1032' : '',
+        failure_message: status === 'failed' ? 'Payment was cancelled.' : '',
+      });
+      return;
+    }
+
+    const gymLookupMatch = path.match(/^\/facilities\/gym\/day-passes\/([^/]+)\/$/);
+    if (method === 'GET' && gymLookupMatch) {
+      const phone = url.searchParams.get('phone') ?? '';
+      if (phone !== state.gymPhone) {
+        await json(route, 404, errorEnvelope('not_found', 'Day pass not found', 404));
+        return;
+      }
+      await json(route, 200, {
+        reference: gymLookupMatch[1],
+        date: dateFromNow(0),
+        full_name: 'E2E Guest',
+        phone,
+        email: '',
+        amount: 500,
+        payment_method: 'mpesa',
+        payment_method_display: 'M-Pesa',
+        status: 'confirmed',
+        status_display: 'Confirmed',
+        qr_token: 'gym-qr-token',
+        qr_url: '/api/v1/facilities/gym/day-passes/GYM-E2E-0001/qr/',
+        paid_at: new Date().toISOString(),
+        created_at: new Date().toISOString(),
+      });
       return;
     }
 
@@ -519,6 +620,25 @@ export async function installApiMocks(
           swift: 'E2EBKE00',
         },
         sandbox: true,
+      });
+      return;
+    }
+
+    const cardReturnMatch = path.match(/^\/payments\/card\/([^/]+)\/return\/$/);
+    if (method === 'POST' && cardReturnMatch) {
+      const status = options.cardReturnStatus ?? 'succeeded';
+      await json(route, 200, {
+        public_id: cardReturnMatch[1],
+        status,
+        status_display: status,
+        provider: 'card',
+        amount: 17000,
+        currency: 'KES',
+        requires_review: false,
+        message:
+          status === 'succeeded'
+            ? 'Your payment has been received.'
+            : 'The card payment was not completed.',
       });
       return;
     }

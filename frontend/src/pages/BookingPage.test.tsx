@@ -1,4 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import axe from 'axe-core';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -280,7 +281,7 @@ describe('BookingPage', () => {
     const fetchMock = mockFetch();
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
-    renderBookingPage();
+    const { container } = renderBookingPage();
 
     await reachStepTwo(user);
     await reachStepFour(user);
@@ -311,6 +312,10 @@ describe('BookingPage', () => {
 
     expect(await screen.findByText('You are booked.')).toBeInTheDocument();
     expect(screen.getByText('Payment received')).toBeInTheDocument();
+    const accessibility = await axe.run(container, {
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    expect(accessibility.violations.map(({ id }) => id)).toEqual([]);
 
     const createCall = fetchMock.mock.calls.find(
       ([input, init]) =>

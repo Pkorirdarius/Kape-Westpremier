@@ -237,6 +237,14 @@ class ConsentRecord(models.Model):
         return f"{self.get_scope_display()} · {self.subject or self.reference}"
 
 
+class WorkerHeartbeat(models.Model):
+    name = models.CharField(max_length=32, primary_key=True)
+    last_seen = models.DateTimeField(db_index=True)
+
+    def __str__(self) -> str:
+        return f"{self.name} heartbeat at {self.last_seen:%Y-%m-%d %H:%M:%S}"
+
+
 class FormGuardEvent(models.Model):
     """One blocked public-form submission.
 

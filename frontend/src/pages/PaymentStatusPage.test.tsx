@@ -154,6 +154,7 @@ describe('hosted card return/cancel pages', () => {
     ['expired', 'Payment window closed'],
     ['refunded', 'Payment returned'],
     ['partially_refunded', 'Part of the payment returned'],
+    ['new_gateway_status', 'Payment status unavailable'],
   ])('shows the %s state from the server', async (status, heading) => {
     mockStatusFetch(200, statusBody({ status }));
     renderPage('return', knownContact);

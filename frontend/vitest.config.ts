@@ -12,5 +12,15 @@ export default defineConfig({
     restoreMocks: true,
     clearMocks: true,
     include: ['src/**/*.test.{ts,tsx}'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'text-summary', 'lcov'],
+      thresholds: {
+        statements: 80,
+        branches: 74,
+        functions: 77,
+        lines: 81,
+      },
+    },
   },
 });

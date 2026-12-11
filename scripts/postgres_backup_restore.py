@@ -24,6 +24,7 @@ import sys
 import tempfile
 import traceback
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 import psycopg
@@ -81,6 +82,12 @@ def backup(dbname: str, destination: Path) -> None:
         ]
     )
     print(f"[ok]   backed up {dbname} to {destination}")
+    marker = os.getenv("BACKUP_HEARTBEAT_FILE")
+    if marker:
+        marker_path = Path(marker)
+        marker_path.parent.mkdir(parents=True, exist_ok=True)
+        marker_path.write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
+        print(f"[ok]   updated backup heartbeat at {marker_path}")
 
 
 def restore(dbname: str, source: Path, *, clean: bool = False) -> None:
