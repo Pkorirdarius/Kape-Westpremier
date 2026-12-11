@@ -8,7 +8,18 @@ import { useI18n } from '../i18n-context';
 import { useRooms } from '../lib/query/hooks';
 import { ROOMS } from '../types';
 import { AmenityIcon } from '../components/icons/AmenityIcon';
-import { ArrowRight, ChevronLeft, ChevronRight, Clock, Mail, ParkingCircle, Users, WalletCards, Star, Check } from 'lucide-react';
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Mail,
+  ParkingCircle,
+  Users,
+  WalletCards,
+  Star,
+  Check,
+} from '../components/icons/icons';
 
 function thumbnailSrc(src: string): string {
   return src.replace(/\.webp$/, '-thumb.webp');

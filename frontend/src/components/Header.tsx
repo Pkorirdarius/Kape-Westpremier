@@ -8,7 +8,18 @@ import type { PageId } from '../types';
 import { LanguageSwitch } from './LanguageSwitch';
 import { Logo } from './Logo';
 import { AmenityIcon } from './icons/AmenityIcon';
-import { MapPin, Phone, Clock, ShieldCheck, Menu, X, Home, BedDouble, Building2, BadgePercent } from 'lucide-react';
+import {
+  MapPin,
+  Phone,
+  Clock,
+  ShieldCheck,
+  Menu,
+  X,
+  Home,
+  BedDouble,
+  Building2,
+  BadgePercent,
+} from './icons/icons';
 
 const NAV_ITEMS: Array<{ page: PageId; labelKey: string; to: string }> = [
   { page: 'home', labelKey: 'nav.home', to: '/' },

@@ -2,7 +2,7 @@ import { Link } from './LocalizedLink';
 import { HOTEL, addressText, mapLink, whatsappHref, type SocialLink } from '../config/hotel';
 import { useI18n } from '../i18n-context';
 import { BrandLockup } from './Logo';
-import { MapPin, Phone, Mail, Clock, ShieldCheck } from 'lucide-react';
+import { MapPin, Phone, Mail, Clock, ShieldCheck } from './icons/icons';
 
 const SOCIAL_LINK =
   'flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.08] text-white/80 ring-1 ring-white/10 transition hover:bg-gold hover:text-forest-dark';

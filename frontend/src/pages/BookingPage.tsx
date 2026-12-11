@@ -189,6 +189,18 @@ function errorClass(hasError: boolean): string {
   return hasError ? '!border-red-400' : '';
 }
 
+/**
+ * RFC 5545 text escaping. Line breaks are flattened so a booking reference or
+ * venue address cannot inject extra calendar properties.
+ */
+function escapeIcsText(value: string): string {
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/\r\n|\r|\n/g, '\\n')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,');
+}
+
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return <p className="mt-1.5 text-[12px] font-medium text-red-600">{message}</p>;
@@ -778,13 +790,15 @@ export function BookingPage() {
       'VERSION:2.0',
       `PRODID:-//${HOTEL.name}//Booking//EN`,
       'BEGIN:VEVENT',
-      `UID:${reference}@${HOTEL.domain}`,
+      `UID:${escapeIcsText(reference)}@${HOTEL.domain}`,
       `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`,
       `DTSTART;VALUE=DATE:${start}`,
       `DTEND;VALUE=DATE:${end}`,
-      `SUMMARY:${HOTEL.name} stay`,
-      `LOCATION:${addressText().replace(/,/g, '\\,')}`,
-      `DESCRIPTION:Booking reference ${reference}. Front desk ${HOTEL.contact.phoneDisplay}.`,
+      `SUMMARY:${escapeIcsText(`${HOTEL.name} stay`)}`,
+      `LOCATION:${escapeIcsText(addressText())}`,
+      `DESCRIPTION:${escapeIcsText(
+        `Booking reference ${reference}. Front desk ${HOTEL.contact.phoneDisplay}.`,
+      )}`,
       'END:VEVENT',
       'END:VCALENDAR',
     ].join('\r\n');

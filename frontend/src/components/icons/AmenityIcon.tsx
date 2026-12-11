@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react';
+import type { IconComponent } from './icons';
 import {
   Armchair,
   BedDouble,
@@ -17,7 +17,7 @@ import {
   Tv,
   Users,
   Wifi,
-} from 'lucide-react';
+} from './icons';
 
 export type AmenityIconKey =
   | 'wifi'
@@ -40,7 +40,7 @@ export type AmenityIconKey =
   | 'lounge_area'
   | 'free_cancellation';
 
-export const AMENITY_ICON_REGISTRY: Record<AmenityIconKey, LucideIcon> = {
+export const AMENITY_ICON_REGISTRY: Record<AmenityIconKey, IconComponent> = {
   wifi: Wifi,
   tv: Tv,
   room_service: ConciergeBell,
@@ -71,7 +71,7 @@ export function AmenityIcon({
   size?: number;
   className?: string;
 }) {
-  const Icon = (AMENITY_ICON_REGISTRY as Record<string, LucideIcon>)[name] ?? Check;
+  const Icon = (AMENITY_ICON_REGISTRY as Record<string, IconComponent>)[name] ?? Check;
   return (
     <Icon
       size={size}
