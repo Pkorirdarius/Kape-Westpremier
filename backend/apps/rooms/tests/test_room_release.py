@@ -22,6 +22,7 @@ from apps.rooms.room_release import (
     set_room_status,
 )
 
+
 def create_allocated_booking(room_type, room, meal_plan, *, checkin, checkout):
     return Booking.objects.create(
         reference=f"WP{timezone.now():%H%M%S%f}",
@@ -161,6 +162,32 @@ def test_online_hold_setting_controls_date_availability(room_type, meal_plan):
     assert booking.room_id == room.pk
 
 
+def test_unchecked_past_room_stays_blocked_from_default_online_inventory(
+    room_type, meal_plan
+):
+    room = Room.objects.filter(room_type=room_type).first()
+    checkout = hotel_today() - timedelta(days=3)
+    create_allocated_booking(
+        room_type,
+        room,
+        meal_plan,
+        checkin=checkout - timedelta(days=2),
+        checkout=checkout,
+    )
+    search_start = hotel_today() + timedelta(days=3)
+
+    from apps.bookings.services.availability import available_rooms
+
+    with override_settings(ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY=True):
+        assert available_rooms(
+            room_type, search_start, search_start + timedelta(days=1)
+        ) == 1
+    with override_settings(ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY=False):
+        assert available_rooms(
+            room_type, search_start, search_start + timedelta(days=1)
+        ) == 2
+
+
 def test_date_based_sales_allocate_a_different_physical_room(room_type, meal_plan):
     room = Room.objects.filter(room_type=room_type).first()
     checkout = hotel_today() + timedelta(days=3)
@@ -177,7 +204,34 @@ def test_date_based_sales_allocate_a_different_physical_room(room_type, meal_pla
     from apps.bookings.services.bookings import _pick_available_room
 
     with override_settings(ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY=False):
-        allocated_room = _pick_available_room(room_type, checkin, checkout_for_new_booking)
+        allocated_room = _pick_available_room(
+            room_type, checkin, checkout_for_new_booking
+        )
+
+    assert allocated_room is not None
+    assert allocated_room.pk != room.pk
+
+
+def test_unchecked_past_booking_is_not_reallocated_after_its_release_deadline(
+    room_type, meal_plan
+):
+    room = Room.objects.filter(room_type=room_type).first()
+    checkout = hotel_today() - timedelta(days=3)
+    create_allocated_booking(
+        room_type,
+        room,
+        meal_plan,
+        checkin=checkout - timedelta(days=2),
+        checkout=checkout,
+    )
+    checkin = hotel_today() + timedelta(days=10)
+
+    from apps.bookings.services.bookings import _pick_available_room
+
+    with override_settings(ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY=False):
+        allocated_room = _pick_available_room(
+            room_type, checkin, checkin + timedelta(days=1)
+        )
 
     assert allocated_room is not None
     assert allocated_room.pk != room.pk
