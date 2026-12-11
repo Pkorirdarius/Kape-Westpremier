@@ -78,6 +78,7 @@ def _pick_available_room(room_type, checkin, checkout, *, exclude_booking_id=Non
     release_start = timezone.make_aware(
         datetime.combine(checkin, time.min), hotel_tz()
     )
+    today = hotel_now().date()
     physical_hold_candidates = Booking.objects.filter(
         room_type=room_type,
         status__in=(BookingStatus.PENDING_CONFIRMATION, BookingStatus.CONFIRMED),
@@ -91,8 +92,16 @@ def _pick_available_room(room_type, checkin, checkout, *, exclude_booking_id=Non
             - timedelta(days=settings.ROOM_RELEASE_DAY_OFFSET)
         )
         | Q(room_release_override_at__gte=release_start)
+        | Q(checkin__lte=today, checked_out_at__isnull=True)
     )
     for booking in physical_hold_candidates.exclude(pk=exclude_booking_id):
+        if (
+            booking.checkin <= today
+            and booking.checked_out_at is None
+            and not settings.AUTO_RELEASE_WITHOUT_CHECKOUT
+        ):
+            reserved_ids.add(booking.room_id)
+            continue
         release_date = room_release_at(booking).astimezone(hotel_tz()).date()
         if booking.checkout <= checkout and release_date >= checkin:
             reserved_ids.add(booking.room_id)

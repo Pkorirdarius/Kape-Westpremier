@@ -31,8 +31,12 @@ def _active_inventory_bookings(room_type: RoomType, checkin: date, checkout: dat
     hold_overlap = Q()
     if settings.ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY:
         offset = settings.ROOM_RELEASE_DAY_OFFSET
+        hold_statuses = (
+            BookingStatus.PENDING_CONFIRMATION,
+            BookingStatus.CONFIRMED,
+        )
         hold_overlap |= Q(
-            status__in=(BookingStatus.PENDING_CONFIRMATION, BookingStatus.CONFIRMED),
+            status__in=hold_statuses,
             room__isnull=False,
             room_released_at__isnull=True,
             checkout__lt=checkout,
@@ -42,12 +46,21 @@ def _active_inventory_bookings(room_type: RoomType, checkin: date, checkout: dat
             datetime.combine(checkin, time.min), hotel_tz()
         )
         hold_overlap |= Q(
-            status__in=(BookingStatus.PENDING_CONFIRMATION, BookingStatus.CONFIRMED),
+            status__in=hold_statuses,
             room__isnull=False,
             room_released_at__isnull=True,
             checkout__lt=checkout,
             room_release_override_at__gte=range_start,
         )
+        if not settings.AUTO_RELEASE_WITHOUT_CHECKOUT:
+            hold_overlap |= Q(
+                status__in=hold_statuses,
+                room__isnull=False,
+                room_released_at__isnull=True,
+                checkin__lte=hotel_now().date(),
+                checked_out_at__isnull=True,
+                checkout__lt=checkout,
+            )
     return Booking.objects.filter(
         room_type=room_type,
         status__in=INVENTORY_STATUSES,
@@ -91,6 +104,7 @@ def available_rooms(
             "checkout",
             "room_id",
             "status",
+            "checked_out_at",
             "room_released_at",
             "room_release_override_at",
         )
@@ -135,9 +149,18 @@ def available_rooms(
                 and booking.status
                 in (BookingStatus.PENDING_CONFIRMATION, BookingStatus.CONFIRMED)
                 and booking.checkout <= night
-                <= room_release_at(booking).astimezone(hotel_tz()).date()
             ):
-                occupied.add(f"room-{booking.room_id}")
+                if (
+                    not settings.AUTO_RELEASE_WITHOUT_CHECKOUT
+                    and booking.checked_out_at is None
+                    and booking.checkin <= today
+                ):
+                    occupied.add(f"room-{booking.room_id}")
+                elif (
+                    night
+                    <= room_release_at(booking).astimezone(hotel_tz()).date()
+                ):
+                    occupied.add(f"room-{booking.room_id}")
         blocked = sum(
             block.quantity
             for block in blocks
