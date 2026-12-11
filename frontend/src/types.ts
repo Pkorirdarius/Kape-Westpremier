@@ -37,7 +37,7 @@ export const ROOMS: RoomType[] = [
     fromPrice: 7000,
     sleeps: 2,
     bedKey: 'room.superior.bed',
-    image: '/images/room-standard.webp',
+    image: '/images/room-superior-3.webp',
     bestForKey: 'room.superior.bestFor',
   },
   {
@@ -47,7 +47,7 @@ export const ROOMS: RoomType[] = [
     fromPrice: 7000,
     sleeps: 2,
     bedKey: 'room.deluxe.bed',
-    image: '/images/room-deluxe.webp',
+    image: '/images/room-deluxe-2.webp',
     bestForKey: 'room.deluxe.bestFor',
   },
   {
@@ -57,7 +57,7 @@ export const ROOMS: RoomType[] = [
     fromPrice: 7000,
     sleeps: 2,
     bedKey: 'room.twin.bed',
-    image: '/images/room-gallery-3.webp',
+    image: '/images/room-twin-4.webp',
     bestForKey: 'room.twin.bestFor',
   },
   {

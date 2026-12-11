@@ -68,11 +68,8 @@ ROOMS = [
         # Confirmed rates for one guest: BB 7,000 / HB 8,500 / FB 10,000.
         # Board supplements and the KES 1,500 extra-guest charge are on MealPlan.
         "weekday": Decimal("6000.00"),
-        "image": "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1200&q=80",
-        "amenities": COMMON_AMENITIES
-        + [
-            amenity("iron", "Ironing box", "Sanduku la pasi"),
-        ],
+        "image": "/images/room-superior-3.webp",
+        "amenities": COMMON_AMENITIES,
     },
     {
         "slug": "deluxe",
@@ -99,10 +96,9 @@ ROOMS = [
         "numbers": ["204", "205", "206", "207", "108", "109"],
         # Confirmed rates for one guest: BB 7,000 / HB 8,500 / FB 10,000.
         "weekday": Decimal("6000.00"),
-        "image": "https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=1200&q=80",
+        "image": "/images/room-deluxe-2.webp",
         "amenities": COMMON_AMENITIES
         + [
-            amenity("iron", "Ironing box", "Sanduku la pasi"),
             amenity("kitchen", "Fridge", "Friji"),
             amenity("balcony", "Balcony", "Balkoni"),
         ],
@@ -133,10 +129,9 @@ ROOMS = [
         "numbers": ["TWIN-1"],
         # Confirmed rates for one guest: BB 7,000 / HB 8,500 / FB 10,000.
         "weekday": Decimal("6000.00"),
-        "image": "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80",
+        "image": "/images/room-twin-4.webp",
         "amenities": COMMON_AMENITIES
         + [
-            amenity("iron", "Ironing box", "Sanduku la pasi"),
             amenity("kitchen", "Fridge", "Friji"),
         ],
     },
@@ -168,10 +163,9 @@ ROOMS = [
         # The hotel calls this the Executive Suite: BB 10,000 / HB 11,500 / FB 13,000
         # for one guest.
         "weekday": Decimal("9000.00"),
-        "image": "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80",
+        "image": "/images/room-mara-3.webp",
         "amenities": COMMON_AMENITIES
         + [
-            amenity("iron", "Ironing stand and iron box", "Stendi ya pasi na sanduku la pasi"),
             amenity("kitchen", "Fridge", "Friji"),
             amenity("microwave", "Microwave", "Maikrowevu"),
             amenity("countertops", "Mini kitchenette", "Jikoni ndogo"),

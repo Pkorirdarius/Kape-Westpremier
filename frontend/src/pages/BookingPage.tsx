@@ -4,6 +4,7 @@ import { Link } from '../components/LocalizedLink';
 import { HoneypotField } from '../components/HoneypotField';
 import { usePageMeta } from '../components/Page';
 import { useToast } from '../components/ToastProvider';
+import { AmenityIcon } from '../components/icons/AmenityIcon';
 import { HOTEL, addressText, whatsappHref } from '../config/hotel';
 import { SHOW_TAX_INCLUDED_LABEL } from '../config/prices';
 import { useI18n } from '../i18n-context';
@@ -311,12 +312,14 @@ export function BookingPage() {
     if (!configuredMethods || enabledMethods.length === 0) return;
     if (enabledMethods.includes(form.payment)) return;
     const next = enabledMethods[0];
-    setForm((current) => ({
-      ...current,
-      payment: next,
-      mpesaPhone:
-        next === 'mpesa' && !current.mpesaPhone ? current.phone : current.mpesaPhone,
-    }));
+    queueMicrotask(() => {
+      setForm((current) => ({
+        ...current,
+        payment: next,
+        mpesaPhone:
+          next === 'mpesa' && !current.mpesaPhone ? current.phone : current.mpesaPhone,
+      }));
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [configuredMethods, enabledMethodKey]);
 
@@ -1932,9 +1935,7 @@ export function BookingPage() {
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="font-serif text-xl">{t('summary.title')}</h2>
                   <span className="pill bg-white/10 text-gold-soft ring-1 ring-white/15">
-                    <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
-                      event_available
-                    </span>
+                    <AmenityIcon name="free_cancellation" size={13} />
                     <span>{t('common.freeCancellation')}</span>
                   </span>
                 </div>

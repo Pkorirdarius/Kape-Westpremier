@@ -2,6 +2,7 @@ import { Link } from './LocalizedLink';
 import { HOTEL, addressText, mapLink, whatsappHref, type SocialLink } from '../config/hotel';
 import { useI18n } from '../i18n-context';
 import { BrandLockup } from './Logo';
+import { MapPin, Phone, Mail, Clock, ShieldCheck } from 'lucide-react';
 
 const SOCIAL_LINK =
   'flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.08] text-white/80 ring-1 ring-white/10 transition hover:bg-gold hover:text-forest-dark';
@@ -147,23 +148,23 @@ export function Footer() {
             </p>
             <ul className="mt-4 space-y-3 text-sm">
               <li className="flex gap-2.5">
-                <span className="material-symbols-outlined text-[18px] text-gold">location_on</span>
+                <MapPin size={18} aria-hidden="true" className="text-gold" />
                 <span>{addressText(HOTEL)}</span>
               </li>
               <li className="flex gap-2.5">
-                <span className="material-symbols-outlined text-[18px] text-gold">call</span>
+                <Phone size={18} aria-hidden="true" className="text-gold" />
                 <a className="transition hover:text-gold" href={HOTEL.contact.phoneHref}>
                   {HOTEL.contact.phoneDisplay}
                 </a>
               </li>
               <li className="flex gap-2.5">
-                <span className="material-symbols-outlined text-[18px] text-gold">mail</span>
+                <Mail size={18} aria-hidden="true" className="text-gold" />
                 <a className="transition hover:text-gold" href={`mailto:${HOTEL.contact.email}`}>
                   {HOTEL.contact.email}
                 </a>
               </li>
               <li className="flex gap-2.5">
-                <span className="material-symbols-outlined text-[18px] text-gold">schedule</span>
+                <Clock size={18} aria-hidden="true" className="text-gold" />
                 <span>{t('footer.hoursValue')}</span>
               </li>
             </ul>
@@ -198,7 +199,7 @@ export function Footer() {
                 {t('footer.staff')}
               </Link>
               <span className="inline-flex items-center gap-1.5 text-white/50">
-                <span className="material-symbols-outlined text-[14px] text-gold">verified_user</span>
+                <ShieldCheck size={14} aria-hidden="true" className="text-gold" />
                 {t('footer.secure')}
               </span>
             </div>

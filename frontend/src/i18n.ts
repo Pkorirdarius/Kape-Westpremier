@@ -385,13 +385,31 @@ const entries: Record<string, Entry> = {
   'rooms.wifi.text': { en: '100 Mbps in every room and public space.', sw: '100 Mbps katika kila chumba na eneo la umma.' },
   'rooms.support.title': { en: '24/7 front desk', sw: 'Mapokezi 24/7' },
   'rooms.support.text': { en: 'A real person answers the phone, day or night.', sw: 'Mtu halisi anapokea simu, mchana au usiku.' },
+  'rooms.alt.superiorBed': {
+    en: 'King bed with orthopedic mattress in the Superior Room',
+    sw: 'Kitanda cha King chenye godoro la mifupa katika Chumba cha Superior',
+  },
+  'rooms.alt.deluxeBed': {
+    en: 'Queen bed with orthopedic mattress in the Deluxe Room',
+    sw: 'Kitanda cha Queen chenye godoro la mifupa katika Chumba cha Deluxe',
+  },
+  'rooms.alt.twinBeds': {
+    en: 'Twin single beds in the Twin Room',
+    sw: 'Vitanda viwili vya mtu mmoja katika Chumba cha vitanda viwili',
+  },
+  'rooms.alt.ensuiteBed': {
+    en: 'King bed in the En-suite Room',
+    sw: 'Kitanda cha King katika Chumba chenye bafu ya ndani',
+  },
+  'rooms.alt.deluxeBalcony': {
+    en: 'Deluxe Room with balcony',
+    sw: 'Chumba cha Deluxe chenye balkoni',
+  },
   'amenities.wifi': { en: 'Strong WiFi', sw: 'WiFi imara' },
   'amenities.tv': { en: 'Smart TV', sw: 'TV janja' },
   'amenities.safe': { en: 'Safe Box', sw: 'Sanduku la usalama' },
   'amenities.roomService': { en: 'Room Service', sw: 'Huduma ya chumbani' },
   'amenities.ironing': { en: 'Ironing Facilities', sw: 'Vifaa vya kupasia' },
-  'amenities.ironingBox': { en: 'Ironing box', sw: 'Sanduku la pasi' },
-  'amenities.ironingStandBox': { en: 'Ironing stand and iron box', sw: 'Stendi ya pasi na sanduku la pasi' },
   'amenities.smartCardDoors': { en: 'Smart Card Doors', sw: 'Milango ya kadi janja' },
   'amenities.orthopedic': { en: 'Orthopedic mattress', sw: 'Godoro la mifupa' },
   'amenities.spacious': { en: 'Spacious room and bathroom', sw: 'Chumba na bafu kubwa' },

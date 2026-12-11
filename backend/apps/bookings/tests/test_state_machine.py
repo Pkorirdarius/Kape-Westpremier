@@ -2,7 +2,6 @@ from datetime import timedelta
 
 import pytest
 from django.db import transaction
-from django.test.utils import captureOnCommitCallbacks
 from django.utils import timezone
 
 from apps.bookings.models import BookingStatus
@@ -13,7 +12,7 @@ from apps.bookings.state import (
 )
 from apps.common.models import AuditLog
 
-pytestmark = pytest.mark.django_db
+pytestmark = pytest.mark.django_db(transaction=True)
 
 
 def _book(create_booking, room_type, meal_plan, stay_dates, email="guest@example.com"):
@@ -62,10 +61,9 @@ def test_decline_transition_notifies_guest(
         lambda _booking: called.append(True),
     )
 
-    with captureOnCommitCallbacks(execute=True):
-        transition_booking(booking, BookingStatus.PENDING_PAYMENT)
-        transition_booking(booking, BookingStatus.PENDING_CONFIRMATION)
-        transition_booking(booking, BookingStatus.DECLINED)
+    transition_booking(booking, BookingStatus.PENDING_PAYMENT)
+    transition_booking(booking, BookingStatus.PENDING_CONFIRMATION)
+    transition_booking(booking, BookingStatus.DECLINED)
 
     assert called == [True]
 
@@ -84,9 +82,8 @@ def test_pending_confirmation_transition_alerts_front_desk(
         lambda _booking: called.append(True),
     )
 
-    with captureOnCommitCallbacks(execute=True):
-        transition_booking(booking, BookingStatus.PENDING_PAYMENT)
-        transition_booking(booking, BookingStatus.PENDING_CONFIRMATION)
+    transition_booking(booking, BookingStatus.PENDING_PAYMENT)
+    transition_booking(booking, BookingStatus.PENDING_CONFIRMATION)
 
     assert called == [True]
 
