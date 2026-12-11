@@ -32,7 +32,7 @@ def hotel_brand_token() -> str:
 
 
 def hotel_tz() -> ZoneInfo:
-    return ZoneInfo(settings.TIME_ZONE)
+    return ZoneInfo(settings.HOTEL_TIMEZONE)
 
 
 def hotel_now() -> datetime:

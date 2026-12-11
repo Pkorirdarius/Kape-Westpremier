@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -12,10 +13,15 @@ from apps.common.models import HotelSetting
 from apps.common.policies import cancellation_policy
 from apps.common.utils import (
     hotel_now,
+    hotel_tz,
     normalise_kenyan_phone,
     unique_reference,
 )
 from apps.rates.models import MealPlan
+from apps.rooms.room_release import (
+    occupied_room_blocks_checkin,
+    room_release_at,
+)
 
 from ..models import Booking, BookingStatus, INVENTORY_STATUSES
 from ..state import transition_booking
@@ -69,12 +75,45 @@ def _pick_available_room(room_type, checkin, checkout, *, exclude_booking_id=Non
         .exclude(room__isnull=True)
         .values_list("room_id", flat=True)
     )
+    release_start = timezone.make_aware(
+        datetime.combine(checkin, time.min), hotel_tz()
+    )
+    physical_hold_candidates = Booking.objects.filter(
+        room_type=room_type,
+        status__in=(BookingStatus.PENDING_CONFIRMATION, BookingStatus.CONFIRMED),
+        room__isnull=False,
+        room_released_at__isnull=True,
+        checkin__lt=checkout,
+    ).filter(
+        Q(checkout__gt=checkin)
+        | Q(
+            checkout__gte=checkin
+            - timedelta(days=settings.ROOM_RELEASE_DAY_OFFSET)
+        )
+        | Q(room_release_override_at__gte=release_start)
+    )
+    for booking in physical_hold_candidates.exclude(pk=exclude_booking_id):
+        release_date = room_release_at(booking).astimezone(hotel_tz()).date()
+        if booking.checkout <= checkout and release_date >= checkin:
+            reserved_ids.add(booking.room_id)
+
     qs = Room.objects.filter(room_type=room_type).exclude(id__in=reserved_ids)
-    qs = qs.exclude(status=Room.Status.OCCUPIED) if checkin <= hotel_now().date() else qs
+    occupied_ids = [
+        room.pk
+        for room in Room.objects.filter(
+            room_type=room_type, status=Room.Status.OCCUPIED
+        )
+        if occupied_room_blocks_checkin(room, checkin)
+    ]
+    qs = qs.exclude(id__in=occupied_ids)
     return qs.order_by("number").first()
 
 
 class SoldOutError(ValueError):
+    pass
+
+
+class NoFreeRoomAllocationError(SoldOutError):
     pass
 
 
@@ -146,7 +185,9 @@ def create_booking(
         locked, checkin, checkout, exclude_booking_id=None
     )
     if assigned_room is None:
-        raise SoldOutError("That room type has just sold out for these dates.")
+        raise NoFreeRoomAllocationError(
+            "No free room to allocate for those dates. Please contact the front desk."
+        )
 
     now = timezone.now()
     try:

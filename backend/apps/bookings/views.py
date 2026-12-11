@@ -15,6 +15,7 @@ from apps.common.anti_spam import (
     record_blocked_submission,
     too_fast_response,
 )
+from apps.common.audit import record_audit
 from apps.common.consent import record_consent
 from apps.common.exceptions import Conflict
 from apps.common.models import ConsentRecord
@@ -35,6 +36,7 @@ from .serializers import (
 from .services.availability import available_rooms
 from .services.bookings import (
     CancellationError,
+    NoFreeRoomAllocationError,
     SoldOutError,
     cancel_booking,
     create_booking,
@@ -167,6 +169,19 @@ class BookingCreateView(APIView):
             )
         except QuoteError as exc:
             raise ValidationError(exc.fields)
+        except NoFreeRoomAllocationError as exc:
+            record_audit(
+                "room.no_free_allocation",
+                entity_type="room_type",
+                entity_id=quote_data["room_type"].pk,
+                metadata={
+                    "room_type": quote_data["room_type"].slug,
+                    "checkin": quote_data["checkin"].isoformat(),
+                    "checkout": quote_data["checkout"].isoformat(),
+                },
+                request=request,
+            )
+            raise Conflict(str(exc))
         except SoldOutError as exc:
             raise Conflict(str(exc))
 

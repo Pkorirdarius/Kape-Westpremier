@@ -1,13 +1,15 @@
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
+from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
 from apps.bookings.models import Booking, BookingStatus, INVENTORY_STATUSES
-from apps.common.utils import hotel_now
+from apps.common.utils import hotel_now, hotel_tz
 from apps.rooms.models import Room, RoomBlock, RoomType
+from apps.rooms.room_release import room_release_at
 
 
 def iter_nights(checkin: date, checkout: date):
@@ -25,12 +27,31 @@ def _active_inventory_bookings(room_type: RoomType, checkin: date, checkout: dat
     """
 
     now = timezone.now()
+    date_overlap = Q(checkin__lt=checkout, checkout__gt=checkin)
+    hold_overlap = Q()
+    if settings.ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY:
+        offset = settings.ROOM_RELEASE_DAY_OFFSET
+        hold_overlap |= Q(
+            status__in=(BookingStatus.PENDING_CONFIRMATION, BookingStatus.CONFIRMED),
+            room__isnull=False,
+            room_released_at__isnull=True,
+            checkout__lt=checkout,
+            checkout__gte=checkin - timedelta(days=offset),
+        )
+        range_start = timezone.make_aware(
+            datetime.combine(checkin, time.min), hotel_tz()
+        )
+        hold_overlap |= Q(
+            status__in=(BookingStatus.PENDING_CONFIRMATION, BookingStatus.CONFIRMED),
+            room__isnull=False,
+            room_released_at__isnull=True,
+            checkout__lt=checkout,
+            room_release_override_at__gte=range_start,
+        )
     return Booking.objects.filter(
         room_type=room_type,
-        checkin__lt=checkout,
-        checkout__gt=checkin,
         status__in=INVENTORY_STATUSES,
-    ).filter(
+    ).filter(date_overlap | hold_overlap).filter(
         Q(status__in=(BookingStatus.PENDING_CONFIRMATION, BookingStatus.CONFIRMED))
         | Q(hold_expires_at__gt=now)
     )
@@ -66,7 +87,12 @@ def available_rooms(
 
     bookings = list(
         _active_inventory_bookings(room_type, checkin, checkout).only(
-            "checkin", "checkout", "room_id"
+            "checkin",
+            "checkout",
+            "room_id",
+            "status",
+            "room_released_at",
+            "room_release_override_at",
         )
     )
     if exclude_booking_id:
@@ -88,11 +114,30 @@ def available_rooms(
         # Manual front-desk occupancy applies only to tonight or nights already
         # past. Future stays can use a room currently occupied today.
         occupied = set(manually_occupied) if night <= today else set()
-        occupied.update(
-            f"room-{booking.room_id}" if booking.room_id else f"legacy-{booking.pk}"
-            for booking in bookings
-            if booking.checkin <= night < booking.checkout
-        )
+        for booking in bookings:
+            if not booking.room_id:
+                if booking.checkin <= night < booking.checkout:
+                    occupied.add(f"legacy-{booking.pk}")
+                continue
+
+            if booking.room_released_at:
+                released_date = booking.room_released_at.astimezone(hotel_tz()).date()
+                if booking.checkin <= night < min(booking.checkout, released_date):
+                    occupied.add(f"room-{booking.room_id}")
+                continue
+
+            if booking.checkin <= night < booking.checkout:
+                occupied.add(f"room-{booking.room_id}")
+                continue
+
+            if (
+                settings.ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY
+                and booking.status
+                in (BookingStatus.PENDING_CONFIRMATION, BookingStatus.CONFIRMED)
+                and booking.checkout <= night
+                <= room_release_at(booking).astimezone(hotel_tz()).date()
+            ):
+                occupied.add(f"room-{booking.room_id}")
         blocked = sum(
             block.quantity
             for block in blocks

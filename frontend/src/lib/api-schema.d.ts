@@ -1665,6 +1665,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/rooms/{id}/check-out/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Numbered rooms and the front desk's free/occupied view of them. */
+        post: operations["v1_staff_rooms_check_out_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/rooms/{id}/hold/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Numbered rooms and the front desk's free/occupied view of them. */
+        post: operations["v1_staff_rooms_hold_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/rooms/{id}/status/": {
         parameters: {
             query?: never;
@@ -3481,7 +3515,9 @@ export interface components {
             /** @description Needs hotel confirmation: pin the correct location on Google Maps. */
             map_query?: string;
             currency?: string;
-            timezone?: string;
+            readonly timezone: string;
+            readonly checkin_time: string | null;
+            readonly checkout_time: string | null;
             readonly cancellation_cutoff_hours: number;
             readonly cancellation_policy: components["schemas"]["CancellationPolicy"];
             /** Format: int64 */
@@ -3569,6 +3605,7 @@ export interface components {
             new_bookings?: {
                 [key: string]: unknown;
             }[];
+            room_allocation_alerts?: components["schemas"]["RoomAllocationAlert"][];
             items: components["schemas"]["QueueItem"][];
         };
         QuoteRequestRequest: {
@@ -3742,6 +3779,16 @@ export interface components {
          * @enum {string}
          */
         RoleEnum: "director" | "data_manager" | "front_desk" | "cashier" | "finance" | "marketing" | "ict_admin";
+        RoomAllocationAlert: {
+            id: number;
+            room_type: string;
+            /** Format: date */
+            checkin: string;
+            /** Format: date */
+            checkout: string;
+            /** Format: date-time */
+            created_at: string;
+        };
         RoomBlock: {
             readonly id: number;
             room_type: string;
@@ -3771,6 +3818,11 @@ export interface components {
             quantity?: number;
             reason?: string;
         };
+        RoomHoldRequest: {
+            reason: string;
+            /** Format: date-time */
+            expected_release_at: string;
+        };
         RoomStaff: {
             readonly id: number;
             /** @description Physical room number, e.g. 201. Must be unique in the hotel. */
@@ -3778,6 +3830,13 @@ export interface components {
             readonly room_type: string;
             readonly room_type_name: string;
             status?: components["schemas"]["StatusE1bEnum"];
+            readonly booking_reference: string;
+            /** Format: date-time */
+            readonly expected_release_at: string | null;
+            /** Format: date-time */
+            readonly checked_out_at: string | null;
+            readonly hold_reason: string;
+            readonly release_alert: boolean;
             /** Format: date-time */
             readonly updated_at: string;
         };
@@ -7893,6 +7952,54 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomStaff"];
+                };
+            };
+        };
+    };
+    v1_staff_rooms_check_out_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomStaff"];
+                };
+            };
+        };
+    };
+    v1_staff_rooms_hold_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomHoldRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RoomHoldRequest"];
+                "multipart/form-data": components["schemas"]["RoomHoldRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {

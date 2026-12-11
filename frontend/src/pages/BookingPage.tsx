@@ -302,7 +302,7 @@ export function BookingPage() {
   const enabledMethods = useMemo(() => {
     const codes = (configuredMethods ?? [])
       .filter((method) => method.enabled)
-      .map((method) => method.code)
+      .map((method) => (method.code === 'bank_transfer' ? 'bank' : method.code))
       .filter((code): code is PaymentMethod => code in METHOD_UI);
     return codes;
   }, [configuredMethods]);
@@ -1930,6 +1930,16 @@ export function BookingPage() {
                   <p className="mt-1 text-[12px] text-white/65">
                     {form.guests} {t('common.guests').toLowerCase()} · {nights} {nightLabel}
                   </p>
+                  {settingsQuery.data?.checkin_time ? (
+                    <p className="mt-2 text-[11px] text-white/75">
+                      {t('booking.checkinTime')}: {settingsQuery.data.checkin_time}
+                    </p>
+                  ) : null}
+                  {settingsQuery.data?.checkout_time ? (
+                    <p className="mt-1 text-[11px] text-white/75">
+                      {t('booking.checkoutTime')}: {settingsQuery.data.checkout_time}
+                    </p>
+                  ) : null}
                   {step < 5 ? (
                     <button
                       type="button"

@@ -52,6 +52,7 @@ import type {
   Room,
   RoomDetail,
   StaffRoom,
+  StaffRoomHoldRequest,
   StaffRoomStatusRequest,
   TableBookingCreate,
   TableBookingCreateResponse,
@@ -262,6 +263,12 @@ export const setStaffRoomStatus = (id: number, body: StaffRoomStatusRequest) =>
     method: 'PATCH',
     body,
   });
+
+export const checkOutStaffRoom = (id: number) =>
+  apiRequest<StaffRoom>(`/staff/rooms/${id}/check-out/`, { method: 'POST' });
+
+export const setStaffRoomHold = (id: number, body: StaffRoomHoldRequest) =>
+  apiRequest<StaffRoom>(`/staff/rooms/${id}/hold/`, { method: 'POST', body });
 
 export const getFrontDeskQueue = () =>
   apiRequest<QueueResponse>('/staff/frontdesk/queue/');

@@ -85,14 +85,23 @@ def transition_booking(
     elif target == BookingStatus.DECLINED:
         booking.declined_at = now
         booking.hold_expires_at = None
+        from apps.rooms.room_release import release_booking_for_terminal_status
+
+        release_booking_for_terminal_status(booking, actor=actor, request=request)
         booking.room = None
     elif target == BookingStatus.CANCELLED:
         booking.cancelled_at = now
         booking.hold_expires_at = None
+        from apps.rooms.room_release import release_booking_for_terminal_status
+
+        release_booking_for_terminal_status(booking, actor=actor, request=request)
         booking.room = None
     elif target == BookingStatus.EXPIRED:
         booking.expired_at = now
         booking.hold_expires_at = None
+        from apps.rooms.room_release import release_booking_for_terminal_status
+
+        release_booking_for_terminal_status(booking, actor=actor, request=request)
         booking.room = None
     elif target == BookingStatus.PENDING_CONFIRMATION:
         # A paid booking keeps its inventory but no longer expires while the
@@ -193,6 +202,11 @@ def restore_booking_status(
 
     booking.status = previous
     booking.cancelled_at = booking.declined_at = booking.expired_at = None
+    booking.checked_out_at = None
+    booking.room_released_at = None
+    booking.room_release_override_at = None
+    booking.room_hold_reason = ""
+    booking.room_release_alerted_at = None
     if previous != BookingStatus.CONFIRMED:
         booking.confirmed_at = None
     if previous in (BookingStatus.HELD, BookingStatus.PENDING_PAYMENT):
@@ -209,6 +223,11 @@ def restore_booking_status(
             "declined_at",
             "expired_at",
             "hold_expires_at",
+            "checked_out_at",
+            "room_released_at",
+            "room_release_override_at",
+            "room_hold_reason",
+            "room_release_alerted_at",
             "updated_at",
         )
     )

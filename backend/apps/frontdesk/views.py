@@ -26,6 +26,7 @@ from .services import (
     frontdesk_queue,
     new_booking_alerts,
     recent_activity,
+    room_allocation_alerts,
 )
 
 
@@ -76,6 +77,14 @@ class QueueItemSerializer(serializers.Serializer):
     actions = serializers.ListField(child=serializers.CharField())
 
 
+class RoomAllocationAlertSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    room_type = serializers.CharField(allow_blank=True)
+    checkin = serializers.DateField()
+    checkout = serializers.DateField()
+    created_at = serializers.DateTimeField()
+
+
 class QueueResponseSerializer(serializers.Serializer):
     generated_at = serializers.DateTimeField()
     target_minutes = serializers.IntegerField()
@@ -84,6 +93,7 @@ class QueueResponseSerializer(serializers.Serializer):
     new_booking_count = serializers.IntegerField()
     new_booking_window_minutes = serializers.IntegerField()
     new_bookings = serializers.ListField(child=serializers.DictField(), required=False)
+    room_allocation_alerts = RoomAllocationAlertSerializer(many=True, required=False)
     items = QueueItemSerializer(many=True)
 
 
@@ -176,6 +186,7 @@ class FrontDeskQueueView(APIView):
                 "new_booking_count": new_booking_count,
                 "new_booking_window_minutes": NEW_BOOKING_ALERT_MINUTES,
                 "new_bookings": alerts,
+                "room_allocation_alerts": room_allocation_alerts(),
                 "items": items,
             }
         )
