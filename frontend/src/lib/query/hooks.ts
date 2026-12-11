@@ -320,6 +320,24 @@ export function useInitiateGymPaymentMutation() {
   });
 }
 
+export function paymentRefetchInterval(
+  dataUpdateCount: number,
+  status: string | undefined,
+  stopAtMs?: number,
+): number | false {
+  if (Number.isFinite(stopAtMs) && stopAtMs !== undefined && Date.now() >= stopAtMs) return false;
+  if (
+    status === 'succeeded'
+    || status === 'partially_refunded'
+    || status === 'refunded'
+    || status === 'failed'
+    || status === 'cancelled'
+    || status === 'expired'
+  ) return false;
+  const backoff = [3_000, 5_000, 8_000, 10_000];
+  return backoff[Math.min(dataUpdateCount, backoff.length - 1)];
+}
+
 export function usePayment(
   reference: string | undefined,
   poll = false,
@@ -331,13 +349,13 @@ export function usePayment(
     queryKey: queryKeys.payment(reference ?? ''),
     queryFn: () => getPayment(reference as string),
     enabled: Boolean(reference),
-    // Poll quickly at first, then back off, so a guest who walks away does not
-    // hammer the API. Polling always stops at the booking hold expiry.
     refetchInterval: poll
       ? (query) => {
-          if (hasStopAt && Date.now() >= stopAtMs) return false;
-          const backoff = [3_000, 5_000, 8_000, 12_000, 15_000];
-          return backoff[Math.min(query.state.dataUpdateCount, backoff.length - 1)];
+          return paymentRefetchInterval(
+            query.state.dataUpdateCount,
+            query.state.data?.status,
+            hasStopAt ? stopAtMs : undefined,
+          );
         }
       : false,
   });

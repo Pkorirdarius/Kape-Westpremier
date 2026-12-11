@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import timedelta
+import unittest
 
 from django.utils import timezone
 
@@ -55,12 +56,12 @@ def test_front_desk_occupied_room_reduces_website_availability(
     room.status = Room.Status.OCCUPIED
     room.save(update_fields=["status"])
 
-    assert available_rooms(room_type, checkin, checkout) == 1
+    assert available_rooms(room_type, checkin, checkout) == 2
 
     booking = _book(room_type, meal_plan, stay_dates)
 
-    assert booking.room != room
-    assert available_rooms(room_type, checkin, checkout) == 0
+    assert booking.room == room
+    assert available_rooms(room_type, checkin, checkout) == 1
 
 
 def test_cancel_releases_the_assigned_room(room_type, meal_plan, stay_dates):
@@ -210,3 +211,45 @@ def test_public_room_pages_hide_physical_records_and_counts(api, room_type):
         payload = json.dumps(response.data)
         assert "TEST-1" not in payload
         assert "TEST-2" not in payload
+
+
+def test_manually_occupied_room_only_affects_today_or_past(
+    room_type, stay_dates
+):
+    from apps.common.utils import hotel_today
+
+    room = Room.objects.filter(room_type=room_type).order_by("number").first()
+    room.status = Room.Status.OCCUPIED
+    room.save(update_fields=["status"])
+
+    future_checkin, future_checkout = stay_dates
+    assert available_rooms(room_type, future_checkin, future_checkout) == 2
+
+    today = hotel_today()
+    assert available_rooms(room_type, today, today + timedelta(days=1)) == 1
+
+
+@unittest.skip("pending design decision: whole-stay room availability")
+def test_whole_stay_room_availability_limitation(room_type):
+    from apps.common.utils import hotel_today
+
+    today = hotel_today()
+    checkin = today + timedelta(days=1)
+    checkout = checkin + timedelta(days=4)
+
+    RoomBlock.objects.create(
+        room_type=room_type,
+        start_date=checkin,
+        end_date=checkin + timedelta(days=2),
+        quantity=1,
+        reason="Hold room A",
+    )
+    RoomBlock.objects.create(
+        room_type=room_type,
+        start_date=checkin + timedelta(days=2),
+        end_date=checkout,
+        quantity=1,
+        reason="Hold room B",
+    )
+
+    assert available_rooms(room_type, checkin, checkout) == 0

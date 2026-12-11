@@ -469,6 +469,7 @@ def apply_action(
     request_id: str = "",
     bank_reference: str = "",
     amount=None,
+    request=None,
 ) -> DeskAction:
     # Amount mismatch must be recorded for staff review even though confirmation fails.
     if entity_type == "booking" and action == "confirm":
@@ -484,6 +485,7 @@ def apply_action(
         request_id=request_id,
         bank_reference=bank_reference,
         amount=amount,
+        request=request,
     )
 
 
@@ -497,6 +499,7 @@ def _apply_action_atomic(
     request_id: str = "",
     bank_reference: str = "",
     amount=None,
+    request=None,
 ) -> DeskAction:
     entity_type = entity_type.strip()
     action = action.strip()
@@ -545,7 +548,13 @@ def _apply_action_atomic(
             )
             if payment is not None and not _can_manage_finance(actor):
                 raise ActionError("Only finance or a director can undo a bank transfer confirmation.")
-            restore_booking_status(obj, previous, actor=actor, request_id=request_id)
+            restore_booking_status(
+                obj,
+                previous,
+                actor=actor,
+                request=request,
+                request_id=request_id,
+            )
             if previous == BookingStatus.PENDING_PAYMENT and payment is not None:
                 transition(
                     payment,

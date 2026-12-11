@@ -6,6 +6,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.bookings.models import Booking, BookingStatus, INVENTORY_STATUSES
+from apps.common.utils import hotel_now
 from apps.rooms.models import Room, RoomBlock, RoomType
 
 
@@ -61,6 +62,7 @@ def available_rooms(
             room_type=room_type, status=Room.Status.OCCUPIED
         ).values_list("id", flat=True)
     }
+    today = hotel_now().date()
 
     bookings = list(
         _active_inventory_bookings(room_type, checkin, checkout).only(
@@ -78,9 +80,14 @@ def available_rooms(
 
     minimum = inventory
     for night in iter_nights(checkin, checkout):
+        # KNOWN LIMITATION: this minimum does not verify that one numbered room
+        # remains free for the whole stay. Whole-stay room matching is deferred
+        # pending a design decision.
         # A physical room is only counted once even when several records refer
         # to it: assigned bookings use room_id, legacy rows fall back to their id.
-        occupied = set(manually_occupied)
+        # Manual front-desk occupancy applies only to tonight or nights already
+        # past. Future stays can use a room currently occupied today.
+        occupied = set(manually_occupied) if night <= today else set()
         occupied.update(
             f"room-{booking.room_id}" if booking.room_id else f"legacy-{booking.pk}"
             for booking in bookings

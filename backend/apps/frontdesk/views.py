@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import CanAccessFrontDesk, CanConfirmBankTransfer
 from apps.bookings.models import Booking
+from apps.bookings.state import IllegalTransition
 from apps.common.models import HotelSetting
 
 from .models import DeskAction
@@ -251,9 +252,12 @@ class FrontDeskActionView(APIView):
                 request_id=getattr(request, "request_id", ""),
                 bank_reference=data.get("bank_reference", ""),
                 amount=data.get("amount"),
+                request=request,
             )
         except ActionError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except IllegalTransition as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         return Response(DeskActionSerializer(action).data, status=status.HTTP_201_CREATED)
 
 

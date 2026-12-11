@@ -250,6 +250,41 @@ def notify_booking_cancelled(booking) -> None:
         )
 
 
+def notify_booking_declined(booking) -> None:
+    language = guest_language(booking.language)
+    context = {**_public_context(), "booking": booking, "language": language}
+    if booking.email:
+        send_email(
+            kind="booking_declined",
+            subject=(
+                f"Booking declined · {booking.reference}"
+                if language == "en"
+                else f"Nafasi imekataliwa · {booking.reference}"
+            ),
+            recipient=booking.email,
+            template=(
+                "booking_declined_en" if language == "en" else "booking_declined_sw"
+            ),
+            context=context,
+            entity=booking,
+        )
+    if booking.phone:
+        hotel_name = hotel_display_name()
+        message = (
+            f"{hotel_name}: booking {booking.reference} was declined. "
+            "Please contact the front desk for help."
+            if language == "en"
+            else f"{hotel_name}: nafasi {booking.reference} imekataliwa. "
+            "Piga mapokezi kwa msaada."
+        )
+        send_sms(
+            kind="booking_declined",
+            recipient=booking.phone,
+            message=message,
+            entity=booking,
+        )
+
+
 def notify_gym_pass(gym_pass) -> None:
     context = {
         **_public_context(),
@@ -461,7 +496,7 @@ def notify_escalation(item, *, label: str, detail: str) -> None:
     )
     send_sms(
         kind="frontdesk_escalation",
-        recipient=settings.MANAGER_EMAIL,
+        recipient=settings.MANAGER_PHONE,
         message=(
             f"{hotel_display_name()} front desk overdue: {label} "
             f"{getattr(item, 'reference', '')}"

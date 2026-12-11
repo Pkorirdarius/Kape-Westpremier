@@ -369,6 +369,7 @@ FRONT_DESK_EMAIL = env(
     "FRONT_DESK_EMAIL", default=_email_on_hotel_domain("frontdesk")
 )
 MANAGER_EMAIL = env("MANAGER_EMAIL", default=_email_on_hotel_domain("manager"))
+MANAGER_PHONE = env("MANAGER_PHONE", default=HOTEL["PHONE"])
 
 # ---------------------------------------------------------------------------
 # Payments and integrations

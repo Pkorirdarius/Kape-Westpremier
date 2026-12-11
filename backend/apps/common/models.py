@@ -70,7 +70,7 @@ class HotelSetting(TimeStampedModel):
     bank_transfer_hold_hours = models.PositiveSmallIntegerField(default=24)
     max_nights_per_booking = models.PositiveSmallIntegerField(default=30)
     frontdesk_target_minutes = models.PositiveSmallIntegerField(default=10)
-    frontdesk_escalate_minutes = models.PositiveSmallIntegerField(default=8)
+    frontdesk_escalate_minutes = models.PositiveSmallIntegerField(default=10)
     frontdesk_undo_seconds = models.PositiveSmallIntegerField(default=10)
 
     tax_included = models.BooleanField(default=True)

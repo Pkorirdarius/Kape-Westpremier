@@ -139,6 +139,13 @@ def initiate_booking_payment(
             reason=f"{payment.get_provider_display()} payment initiated",
         )
 
+    if method == Payment.Provider.MPESA:
+        from apps.bookings.services.bookings import extend_hold_for_payment
+        from apps.common.models import HotelSetting
+
+        settings_obj = HotelSetting.load()
+        extend_hold_for_payment(booking, settings_obj.hold_ttl_minutes)
+
     if method == Payment.Provider.BANK_TRANSFER:
         from apps.bookings.services.bookings import extend_hold_for_bank_transfer
 
@@ -296,15 +303,22 @@ def complete_payment(
                 BookingStatus.PENDING_PAYMENT,
                 reason="Payment received",
             )
-        if booking.status == BookingStatus.PENDING_PAYMENT:
-            transition_booking(
-                booking,
-                BookingStatus.PENDING_CONFIRMATION,
-                reason="Payment received",
-            )
-            from apps.notifications.services import notify_new_paid_booking
+        if booking.status in (
+            BookingStatus.PENDING_PAYMENT,
+            BookingStatus.EXPIRED,
+        ):
+            from apps.bookings.services.bookings import secure_inventory_for_paid_booking
 
-            notify_new_paid_booking(booking)
+            if secure_inventory_for_paid_booking(booking):
+                transition_booking(
+                    booking,
+                    BookingStatus.PENDING_CONFIRMATION,
+                    reason="Payment received",
+                )
+            else:
+                reason = "Paid booking could not retain or replace inventory."
+                _mark_for_review(payment, reason, kind="inventory_unavailable")
+                _create_late_refund(payment, reason)
         elif booking.status not in (
             BookingStatus.PENDING_CONFIRMATION,
             BookingStatus.CONFIRMED,

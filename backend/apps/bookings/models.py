@@ -1,7 +1,10 @@
 from decimal import Decimal
 
 from django.conf import settings
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import DateRangeField, RangeOperators
 from django.db import models
+from django.db.models import F, Func, Q, Value
 
 from apps.common.models import TimeStampedModel
 from apps.rates.models import MealPlan, RatePlan
@@ -131,6 +134,31 @@ class Booking(TimeStampedModel):
             models.Index(fields=["status", "hold_expires_at"]),
             models.Index(fields=["email"]),
             models.Index(fields=["phone"]),
+        ]
+        constraints = [
+            ExclusionConstraint(
+                name="no_double_assigned_paid_room",
+                expressions=[
+                    ("room", RangeOperators.EQUAL),
+                    (
+                        Func(
+                            F("checkin"),
+                            F("checkout"),
+                            Value("[)"),
+                            function="daterange",
+                            output_field=DateRangeField(),
+                        ),
+                        RangeOperators.OVERLAPS,
+                    ),
+                ],
+                condition=Q(
+                    status__in=[
+                        BookingStatus.PENDING_CONFIRMATION,
+                        BookingStatus.CONFIRMED,
+                    ],
+                    room__isnull=False,
+                ),
+            ),
         ]
 
     def __str__(self) -> str:

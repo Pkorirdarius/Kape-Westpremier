@@ -20,10 +20,10 @@ except ImportError:  # pragma: no cover - django-q2 is a hard dependency
 
 SCHEDULES = [
     {
-        "name": "Expire stale booking holds",
+        "name": "expire-stale-holds",
         "func": "apps.bookings.services.bookings.expire_stale_holds",
         "schedule_type": "I",
-        "minutes": 5,
+        "minutes": 1,
     },
     {
         "name": "Remind guests about bank transfer expiry",

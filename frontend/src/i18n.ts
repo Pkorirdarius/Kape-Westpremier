@@ -1211,6 +1211,30 @@ const entries: Record<string, Entry> = {
     sw: 'Hatukuweza kuanzisha malipo ya M-Pesa. Tafadhali jaribu tena.',
   },
   'gym.pay.waiting': { en: 'Waiting for M-Pesa…', sw: 'Tunasubiri M-Pesa…' },
+  'gym.pay.confirmationTitle': {
+    en: 'Payment received',
+    sw: 'Malipo yamepokelewa',
+  },
+  'gym.pay.confirmationText': {
+    en: 'We are confirming your day pass. The QR code will appear as soon as confirmation is complete.',
+    sw: 'Tunathibitisha pasi yako ya siku. Msimbo wa QR utaonekana mara uthibitisho ukikamilika.',
+  },
+  'gym.pay.cancelledTitle': {
+    en: 'Day pass cancelled',
+    sw: 'Pasi ya siku imeghairiwa',
+  },
+  'gym.pay.cancelledText': {
+    en: 'This day pass is cancelled. Start a new reservation to try again.',
+    sw: 'Pasi hii ya siku imeghairiwa. Anza nafasi mpya ili ujaribu tena.',
+  },
+  'gym.pay.expiredTitle': {
+    en: 'Payment window closed',
+    sw: 'Muda wa malipo umekwisha',
+  },
+  'gym.pay.expiredText': {
+    en: 'This payment window has expired. Start a new reservation to try again.',
+    sw: 'Muda wa malipo huu umekwisha. Anza nafasi mpya ili ujaribu tena.',
+  },
   'gym.pricesPending': {
     en: 'Sample prices — confirm current rates with the front desk.',
     sw: 'Bei za mfano — thibitisha viwango vya sasa na mapokezi.',

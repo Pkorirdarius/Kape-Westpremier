@@ -30,13 +30,6 @@ const EQUIPMENT = [
   { key: 'changing', icon: 'lock' },
 ];
 
-const PLANS = [
-  { key: 'day', price: '', includes: ['access', 'locker', 'orientation'], cta: 'gym.bookDayPass', popular: false },
-  { key: 'monthly', price: 'KES 6,500', includes: ['unlimited', 'classes', 'guest'], cta: 'gym.joinMonthly', popular: true },
-  { key: 'quarterly', price: 'KES 17,500', includes: ['unlimited', 'classes', 'programme'], cta: 'plan.choose', popular: false },
-  { key: 'annual', price: 'KES 55,000', includes: ['unlimited', 'classes', 'priority'], cta: 'plan.choose', popular: false },
-];
-
 const HOURS = [
   { key: 'gym.hours.weekdays', value: '5:30am – 10:00pm' },
   { key: 'gym.hours.saturday', value: '7:00am – 8:00pm' },
@@ -127,7 +120,9 @@ export function GymPage() {
     enabled: Boolean(created && submittedPhone && paymentSucceeded),
   });
   const confirmedPass = detailQuery.data ?? created;
-  const showQr = Boolean(confirmedPass?.qr_token || paymentSucceeded);
+  const gymStatus = confirmedPass?.status;
+  const showQr = confirmedPass?.status === 'confirmed'
+    && Boolean(confirmedPass.qr_token && confirmedPass.qr_url);
 
   const remaining = availabilityQuery.data?.remaining;
   const dayPassPrice = availabilityQuery.data?.price;
@@ -215,7 +210,7 @@ export function GymPage() {
         ...guardPayload(),
       });
       setCreated(response.day_pass);
-      setSubmittedPhone(normalisedPhone);
+      setSubmittedPhone(response.day_pass.phone);
       setName('');
       setPhone('');
       setDate(today);
@@ -254,9 +249,6 @@ export function GymPage() {
                   arrow_forward
                 </span>
               </button>
-              <a href="#membership" className="btn-light">
-                {t('gym.viewMembership')}
-              </a>
             </div>
             <div className="mt-7 flex flex-wrap gap-2">
               {[
@@ -301,80 +293,6 @@ export function GymPage() {
               </div>
             </div>
           ))}
-        </div>
-      </section>
-
-      <section id="membership" className="container-page section scroll-mt-24">
-        <div className="max-w-2xl">
-          <p className="eyebrow">{t('gym.pricing.eyebrow')}</p>
-          <h2 className="heading mt-3">{t('gym.pricing.title')}</h2>
-          <p className="mt-3 text-sm leading-relaxed text-muted">{t('gym.pricing.text')}</p>
-        </div>
-
-        <div className="mt-7 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {PLANS.map((plan) => (
-            <article
-              key={plan.key}
-              className={`relative flex flex-col rounded-3xl bg-white p-5 ${
-                plan.popular ? 'border-2 border-forest shadow-lift' : 'border border-line shadow-soft'
-              }`}
-            >
-              {plan.popular ? (
-                <span className="pill absolute -top-3 left-1/2 -translate-x-1/2 bg-gold text-forest-dark">
-                  {t('plan.popular')}
-                </span>
-              ) : null}
-              <p
-                className={`text-[11px] font-bold uppercase tracking-[0.18em] ${
-                  plan.popular ? 'text-forest' : 'text-muted'
-                }`}
-              >
-                {t(`plan.${plan.key}`)}
-              </p>
-              <p className="mt-3 font-serif text-4xl text-forest-dark">
-                {plan.key === 'day' && priceLabel ? priceLabel : plan.price}
-              </p>
-              <p className="mt-1 text-[11px] font-medium text-muted">{t(`plan.${plan.key}.period`)}</p>
-              <p className="mt-4 text-[12px] leading-relaxed text-muted">{t(`plan.${plan.key}.desc`)}</p>
-              <ul className="mt-4 space-y-2 text-[12px] text-ink">
-                {plan.includes.map((item) => (
-                  <li key={item} className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[16px] text-forest" aria-hidden="true">
-                      check
-                    </span>
-                    <span>{t(`plan.include.${item}`)}</span>
-                  </li>
-                ))}
-              </ul>
-              {plan.key === 'day' ? (
-                <button type="button" className="btn-outline mt-5 w-full" onClick={openDialog}>
-                  {t(plan.cta)}
-                </button>
-              ) : (
-                <Link
-                  to="/contact?topic=membership"
-                  className={`${plan.popular ? 'btn-primary' : 'btn-outline'} mt-5 w-full`}
-                >
-                  {t(plan.cta)}
-                </Link>
-              )}
-            </article>
-          ))}
-        </div>
-
-        <div className="mt-5 flex flex-col gap-2">
-          <p className="flex items-center gap-2 text-[12px] text-muted">
-            <span className="material-symbols-outlined text-[17px] text-gold-deep" aria-hidden="true">
-              badge
-            </span>
-            <span>{t('gym.corporate')}</span>
-          </p>
-          <p className="flex items-center gap-2 text-[11px] text-muted">
-            <span className="material-symbols-outlined text-[16px] text-gold-deep" aria-hidden="true">
-              info
-            </span>
-            <span>{t('gym.pricesPending')}</span>
-          </p>
         </div>
       </section>
 
@@ -502,7 +420,35 @@ export function GymPage() {
           </div>
         ) : created ? (
           <div className="p-5" role="status">
-            {paymentFailed ? (
+            {gymStatus === 'pending_confirmation' ? (
+              <>
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gold-pale text-gold-deep">
+                  <span className="material-symbols-outlined animate-pulse text-[30px]" aria-hidden="true">
+                    verified
+                  </span>
+                </span>
+                <h3 className="heading-sm mt-4">{t('gym.pay.confirmationTitle')}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted">
+                  {t('gym.pay.confirmationText')}
+                </p>
+              </>
+            ) : gymStatus === 'cancelled' ? (
+              <>
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-700">
+                  <span className="material-symbols-outlined text-[30px]" aria-hidden="true">cancel</span>
+                </span>
+                <h3 className="heading-sm mt-4">{t('gym.pay.cancelledTitle')}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted">{t('gym.pay.cancelledText')}</p>
+              </>
+            ) : gymStatus === 'expired' ? (
+              <>
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-700">
+                  <span className="material-symbols-outlined text-[30px]" aria-hidden="true">timer_off</span>
+                </span>
+                <h3 className="heading-sm mt-4">{t('gym.pay.expiredTitle')}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted">{t('gym.pay.expiredText')}</p>
+              </>
+            ) : paymentFailed ? (
               <>
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-700">
                   <span className="material-symbols-outlined text-[30px]" aria-hidden="true">
