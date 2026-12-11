@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">80.18% </span>
+                <span class="strong">80.9% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>85/106</span>
+                <span class='fraction'>89/110</span>
             </div>
         
             
@@ -37,16 +37,16 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">78.43% </span>
+                <span class="strong">79.24% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>40/51</span>
+                <span class='fraction'>42/53</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">81.15% </span>
+                <span class="strong">81.69% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>56/69</span>
+                <span class='fraction'>58/71</span>
             </div>
         
             
@@ -437,7 +437,14 @@
 <a name='L372'></a><a href='#L372'>372</a>
 <a name='L373'></a><a href='#L373'>373</a>
 <a name='L374'></a><a href='#L374'>374</a>
-<a name='L375'></a><a href='#L375'>375</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L375'></a><a href='#L375'>375</a>
+<a name='L376'></a><a href='#L376'>376</a>
+<a name='L377'></a><a href='#L377'>377</a>
+<a name='L378'></a><a href='#L378'>378</a>
+<a name='L379'></a><a href='#L379'>379</a>
+<a name='L380'></a><a href='#L380'>380</a>
+<a name='L381'></a><a href='#L381'>381</a>
+<a name='L382'></a><a href='#L382'>382</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -501,7 +508,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">17x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">26x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">11x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -687,6 +695,13 @@
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">15x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">16x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">13x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">16x</span>
@@ -694,15 +709,14 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">9x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">16x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">16x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">11x</span>
+<span class="cline-any cline-yes">13x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">16x</span>
@@ -865,6 +879,7 @@ import type {
   Room,
   RoomDetail,
   StaffRoom,
+  StaffRoomHoldRequest,
   StaffRoomStatusRequest,
   TableBookingCreate,
   TableBookingCreateResponse,
@@ -1076,6 +1091,12 @@ export const setStaffRoomStatus = (id: number, body: StaffRoomStatusRequest) =&g
     body,
   });
 &nbsp;
+export const checkOutStaffRoom = (id: number) =&gt;
+  apiRequest&lt;StaffRoom&gt;(`/staff/rooms/${id}/check-out/`, { method: 'POST' });
+&nbsp;
+export const setStaffRoomHold = (id: number, body: StaffRoomHoldRequest) =&gt;
+  apiRequest&lt;StaffRoom&gt;(`/staff/rooms/${id}/hold/`, { method: 'POST', body });
+&nbsp;
 export const getFrontDeskQueue = () =&gt;
   apiRequest&lt;QueueResponse&gt;('/staff/frontdesk/queue/');
 &nbsp;
@@ -1192,7 +1213,7 @@ export function paymentReportCsvUrl(params: {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-12-11T14:56:25.265Z
+                at 2026-12-11T17:16:09.903Z
             </div>
         <script src="../../../prettify.js"></script>
         <script>
