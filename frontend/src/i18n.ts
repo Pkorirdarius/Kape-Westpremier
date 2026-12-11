@@ -103,6 +103,8 @@ const entries: Record<string, Entry> = {
   },
 
   'booking.checkin': { en: 'Check-in', sw: 'Kuingia' },
+  'booking.checkinTime': { en: 'Check-in time', sw: 'Muda wa kuingia' },
+  'booking.checkoutTime': { en: 'Check-out time', sw: 'Muda wa kuondoka' },
   'booking.checkout': { en: 'Check-out', sw: 'Kutoka' },
   'booking.guests': { en: 'Guests', sw: 'Wageni' },
   'booking.search': { en: 'Check availability', sw: 'Angalia nafasi' },
@@ -1376,8 +1378,43 @@ const entries: Record<string, Entry> = {
   'dash.rooms.eyebrow': { en: 'Room inventory', sw: 'Hifadhi ya vyumba' },
   'dash.rooms.title': { en: 'Room status', sw: 'Hali ya vyumba' },
   'dash.rooms.text': {
-    en: 'Numbered rooms for front desk occupancy tracking. Website availability stays by room type.',
-    sw: 'Vyumba vyenye namba kwa ufuatiliaji wa mapokezi. Upatikanaji wa tovuti unabaki kwa aina ya chumba.',
+    en: 'Track room occupancy, checkout, and late-stay holds. Online availability follows the same release hold.',
+    sw: 'Fuatilia ukaaji, kutoka, na vizuizi vya kuchelewa. Upatikanaji wa mtandaoni hufuata kizuizi hicho hicho.',
+  },
+  'dash.rooms.releaseAlert': {
+    en: 'Room {number} was not checked out. Verify the guest, record checkout, or mark the room free.',
+    sw: 'Chumba {number} hakikutolewa kwa ukaguzi wa kutoka. Hakiki mgeni, rekodi kutoka, au weka chumba kuwa huru.',
+  },
+  'dash.rooms.checkOut': { en: 'Record checkout', sw: 'Rekodi kutoka' },
+  'dash.rooms.checkedOut': { en: 'Checkout recorded', sw: 'Kutoka kumerekodiwa' },
+  'dash.rooms.checkOutError': {
+    en: 'Could not record checkout.',
+    sw: 'Haikuweza kurekodi kutoka.',
+  },
+  'dash.rooms.hold': { en: 'Extend / hold', sw: 'Ongeza muda / zuia' },
+  'dash.rooms.holdReason': { en: 'Reason for hold', sw: 'Sababu ya kuzuia' },
+  'dash.rooms.expectedRelease': {
+    en: 'Expected release (hotel local time)',
+    sw: 'Muda unaotarajiwa wa kuachia (saa za hoteli)',
+  },
+  'dash.rooms.timezoneUnavailable': {
+    en: 'Hotel time zone is unavailable. Try again before setting a room hold.',
+    sw: 'Saa za eneo la hoteli hazipatikani. Jaribu tena kabla ya kuweka kizuizi cha chumba.',
+  },
+  'dash.rooms.saveHold': { en: 'Save hold', sw: 'Hifadhi kizuizi' },
+  'dash.rooms.cancelHold': { en: 'Cancel', sw: 'Ghairi' },
+  'dash.rooms.holdSaved': { en: 'Room hold updated', sw: 'Kizuizi cha chumba kimesasishwa' },
+  'dash.rooms.holdError': {
+    en: 'Could not update the room hold.',
+    sw: 'Haikuweza kusasisha kizuizi cha chumba.',
+  },
+  'dash.rooms.allocationAlerts': {
+    en: 'No free room to allocate',
+    sw: 'Hakuna chumba huru cha kugawa',
+  },
+  'dash.rooms.noFreeAllocation': {
+    en: 'No free room to allocate for {roomType}, {checkin} to {checkout}. Front desk attention is needed.',
+    sw: 'Hakuna chumba huru cha kugawa kwa {roomType}, {checkin} hadi {checkout}. Mapokezi yanahitaji kushughulikia.',
   },
   'dash.rooms.free': { en: 'Free', sw: 'Huru' },
   'dash.rooms.occupied': { en: 'Occupied', sw: 'Wanaokaliwa' },

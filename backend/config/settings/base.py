@@ -34,6 +34,13 @@ env = environ.Env(
     SENTRY_RELEASE=(str, ""),
     SENTRY_ENVIRONMENT=(str, ""),
     BACKUP_HEARTBEAT_FILE=(str, ""),
+    ROOM_RELEASE_TIME=(str, "16:00"),
+    ROOM_RELEASE_DAY_OFFSET=(int, 1),
+    ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY=(bool, True),
+    AUTO_RELEASE_WITHOUT_CHECKOUT=(bool, False),
+    HOTEL_TIMEZONE=(str, "Africa/Nairobi"),
+    CHECKIN_TIME=(str, ""),
+    CHECKOUT_TIME=(str, ""),
 )
 
 for candidate in (REPO_ROOT / ".env", BASE_DIR / ".env"):
@@ -243,7 +250,16 @@ SESSION_COOKIE_AGE = 60 * 60 * 12  # a front desk shift
 LANGUAGE_CODE = "en"
 LANGUAGES = [("en", "English"), ("sw", "Kiswahili")]
 LOCALE_PATHS = [BASE_DIR / "locale"]
-TIME_ZONE = env("TIME_ZONE", default="Africa/Nairobi")
+ROOM_RELEASE_TIME = env("ROOM_RELEASE_TIME")
+ROOM_RELEASE_DAY_OFFSET = env("ROOM_RELEASE_DAY_OFFSET")
+ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY = env("ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY")
+AUTO_RELEASE_WITHOUT_CHECKOUT = env("AUTO_RELEASE_WITHOUT_CHECKOUT")
+HOTEL_TIMEZONE = env(
+    "HOTEL_TIMEZONE", default=env("TIME_ZONE", default="Africa/Nairobi")
+)
+CHECKIN_TIME = env("CHECKIN_TIME")
+CHECKOUT_TIME = env("CHECKOUT_TIME")
+TIME_ZONE = HOTEL_TIMEZONE
 USE_I18N = True
 USE_TZ = True
 

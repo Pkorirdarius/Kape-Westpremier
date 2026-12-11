@@ -3958,6 +3958,60 @@ paths:
               schema:
                 $ref: '#/components/schemas/RoomStaff'
           description: ''
+  /api/v1/staff/rooms/{id}/check-out/:
+    post:
+      operationId: v1_staff_rooms_check_out_create
+      description: Numbered rooms and the front desk's free/occupied view of them.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - staff rooms
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomStaff'
+          description: ''
+  /api/v1/staff/rooms/{id}/hold/:
+    post:
+      operationId: v1_staff_rooms_hold_create
+      description: Numbered rooms and the front desk's free/occupied view of them.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - staff rooms
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomHoldRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RoomHoldRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RoomHoldRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomStaff'
+          description: ''
   /api/v1/staff/rooms/{id}/status/:
     patch:
       operationId: v1_staff_rooms_status_partial_update
@@ -8491,7 +8545,15 @@ components:
           maxLength: 3
         timezone:
           type: string
-          maxLength: 64
+          readOnly: true
+        checkin_time:
+          type: string
+          nullable: true
+          readOnly: true
+        checkout_time:
+          type: string
+          nullable: true
+          readOnly: true
         cancellation_cutoff_hours:
           type: integer
           readOnly: true
@@ -8634,10 +8696,13 @@ components:
       required:
       - cancellation_cutoff_hours
       - cancellation_policy
+      - checkin_time
+      - checkout_time
       - conference_full_day_price
       - conference_half_day_price
       - gym_day_pass_price
       - gym_monthly_price
+      - timezone
     PurposeEnum:
       enum:
       - room_booking
@@ -8718,6 +8783,10 @@ components:
           items:
             type: object
             additionalProperties: {}
+        room_allocation_alerts:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoomAllocationAlert'
         items:
           type: array
           items:
@@ -9184,6 +9253,28 @@ components:
         * `finance` - Finance
         * `marketing` - Marketing
         * `ict_admin` - ICT admin
+    RoomAllocationAlert:
+      type: object
+      properties:
+        id:
+          type: integer
+        room_type:
+          type: string
+        checkin:
+          type: string
+          format: date
+        checkout:
+          type: string
+          format: date
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - checkin
+      - checkout
+      - created_at
+      - id
+      - room_type
     RoomBlock:
       type: object
       properties:
@@ -9242,6 +9333,19 @@ components:
       - end_date
       - room_type
       - start_date
+    RoomHoldRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+        expected_release_at:
+          type: string
+          format: date-time
+      required:
+      - expected_release_at
+      - reason
     RoomStaff:
       type: object
       properties:
@@ -9260,13 +9364,37 @@ components:
           readOnly: true
         status:
           $ref: '#/components/schemas/StatusE1bEnum'
+        booking_reference:
+          type: string
+          readOnly: true
+        expected_release_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        checked_out_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        hold_reason:
+          type: string
+          readOnly: true
+        release_alert:
+          type: boolean
+          readOnly: true
         updated_at:
           type: string
           format: date-time
           readOnly: true
       required:
+      - booking_reference
+      - checked_out_at
+      - expected_release_at
+      - hold_reason
       - id
       - number
+      - release_alert
       - room_type
       - room_type_name
       - updated_at

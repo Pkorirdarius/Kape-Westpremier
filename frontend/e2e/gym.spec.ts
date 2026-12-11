@@ -14,7 +14,7 @@ test('(d) completes a sandbox gym day pass and requests the QR with its phone', 
   await page.getByRole('button', { name: 'Pay & reserve' }).click();
 
   await expect(page.getByRole('heading', { name: 'Day pass confirmed' })).toBeVisible();
-  await expect(page.getByText('GYM-E2E-0001')).toBeVisible();
+  await expect(page.getByText('GYM-E2E-0001', { exact: true })).toBeVisible();
   const qr = page.getByRole('img', { name: /QR code for day pass GYM-E2E-0001/ });
   await expect(qr).toHaveAttribute(
     'src',

@@ -52,6 +52,8 @@ import {
   manualMatchPayment,
   sendContactMessage,
   setStaffRoomStatus,
+  checkOutStaffRoom,
+  setStaffRoomHold,
   staffLogin,
   staffLogout,
   staffMe,
@@ -64,6 +66,7 @@ import type {
   GymDayPassCreate,
   NewsletterSubscribe,
   PaymentInitiate,
+  StaffRoomHoldRequest,
   StaffRoomStatusRequest,
   TableBookingCreate,
   ContactMessageCreate,
@@ -448,6 +451,7 @@ export function useStaffRooms(options: Enabled = {}) {
     queryFn: getStaffRooms,
     enabled: options.enabled ?? true,
     retry: false,
+    refetchInterval: 30_000,
   });
 }
 
@@ -459,6 +463,27 @@ export function useStaffRoomStatusMutation() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: queryKeys.staffRooms });
       void client.invalidateQueries({ queryKey: ['staff', 'reports'] });
+    },
+  });
+}
+
+export function useStaffRoomCheckoutMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: checkOutStaffRoom,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.staffRooms });
+    },
+  });
+}
+
+export function useStaffRoomHoldMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: StaffRoomHoldRequest & { id: number }) =>
+      setStaffRoomHold(id, body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.staffRooms });
     },
   });
 }

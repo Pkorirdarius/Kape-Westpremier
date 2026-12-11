@@ -38,6 +38,12 @@ SCHEDULES = [
         "minutes": 1,
     },
     {
+        "name": "release-rooms-after-checkout",
+        "func": "apps.rooms.room_release.release_due_rooms",
+        "schedule_type": "I",
+        "minutes": 5,
+    },
+    {
         "name": "Remind guests about bank transfer expiry",
         "func": "apps.payments.bank_transfer.send_bank_transfer_reminders",
         "schedule_type": "I",

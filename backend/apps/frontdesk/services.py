@@ -9,7 +9,7 @@ from django.utils import timezone
 from apps.bookings.models import Booking, BookingStatus, BookingStatusEvent
 from apps.bookings.state import restore_booking_status, transition_booking
 from apps.common.audit import record_audit
-from apps.common.models import HotelSetting
+from apps.common.models import AuditLog, HotelSetting
 from apps.common.utils import as_kes_int
 from apps.facilities.models import (
     ConferenceEnquiry,
@@ -702,6 +702,22 @@ def recent_activity(limit: int = 30) -> list[dict]:
             "undone_at": row.undone_at.isoformat() if row.undone_at else None,
         }
         for row in rows
+    ]
+
+
+def room_allocation_alerts(limit: int = 20) -> list[dict]:
+    since = timezone.now() - timedelta(hours=24)
+    return [
+        {
+            "id": row.pk,
+            "room_type": row.metadata.get("room_type", ""),
+            "checkin": row.metadata.get("checkin", ""),
+            "checkout": row.metadata.get("checkout", ""),
+            "created_at": row.created_at.isoformat(),
+        }
+        for row in AuditLog.objects.filter(
+            action="room.no_free_allocation", created_at__gte=since
+        ).order_by("-created_at")[:limit]
     ]
 
 

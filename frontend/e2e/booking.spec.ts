@@ -56,7 +56,7 @@ test('(b) shows a failed mocked M-Pesa result without confirming the booking', a
   await submitPayment(page, 'mpesa');
   await page.getByRole('button', { name: 'Simulate failed payment' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Payment not completed' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Payment did not go through' })).toBeVisible();
   await expect(page.getByText('Payment received')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Try payment again' })).toBeVisible();
 });

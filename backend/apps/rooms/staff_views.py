@@ -3,6 +3,7 @@ from __future__ import annotations
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.accounts.permissions import CanManageBookings, CanManageInventory
@@ -13,8 +14,10 @@ from .serializers import (
     RoomBlockSerializer,
     RoomStaffSerializer,
     RoomStatusSerializer,
+    RoomHoldSerializer,
     RoomTypeStaffSerializer,
 )
+from .room_release import mark_room_checked_out, place_room_hold, set_room_status
 
 
 @extend_schema(tags=["staff rooms"])
@@ -77,9 +80,44 @@ class RoomViewSet(
     @action(detail=True, methods=["patch"], url_path="status")
     def status(self, request, pk=None):
         room = self.get_object()
-        serializer = RoomStatusSerializer(room, data=request.data, partial=True)
+        serializer = RoomStatusSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        room = set_room_status(
+            room.pk,
+            serializer.validated_data["status"],
+            actor=request.user,
+            request=request,
+        )
+        return Response(RoomStaffSerializer(room).data)
+
+    @extend_schema(request=None, responses=RoomStaffSerializer)
+    @action(detail=True, methods=["post"], url_path="check-out")
+    def check_out(self, request, pk=None):
+        room = self.get_object()
+        try:
+            mark_room_checked_out(room.pk, actor=request.user, request=request)
+        except ValueError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+        room.refresh_from_db()
+        return Response(RoomStaffSerializer(room).data)
+
+    @extend_schema(request=RoomHoldSerializer, responses=RoomStaffSerializer)
+    @action(detail=True, methods=["post"], url_path="hold")
+    def hold(self, request, pk=None):
+        room = self.get_object()
+        serializer = RoomHoldSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            place_room_hold(
+                room.pk,
+                reason=serializer.validated_data["reason"],
+                expected_release_at=serializer.validated_data["expected_release_at"],
+                actor=request.user,
+                request=request,
+            )
+        except ValueError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+        room.refresh_from_db()
         return Response(RoomStaffSerializer(room).data)
 
 

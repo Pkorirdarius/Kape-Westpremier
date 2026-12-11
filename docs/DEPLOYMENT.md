@@ -46,7 +46,24 @@ SECURE_SSL_REDIRECT=true
 SECURE_HSTS_SECONDS=31536000
 CORS_ALLOWED_ORIGINS=https://www.example.com
 CSRF_TRUSTED_ORIGINS=https://www.example.com,https://api.example.com
+HOTEL_TIMEZONE=Africa/Nairobi
+ROOM_RELEASE_TIME=16:00
+ROOM_RELEASE_DAY_OFFSET=1
+ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY=true
+AUTO_RELEASE_WITHOUT_CHECKOUT=false
+CHECKIN_TIME=
+CHECKOUT_TIME=
 ```
+
+Room allocations are held through `ROOM_RELEASE_DAY_OFFSET` days after the
+scheduled checkout date and released at `ROOM_RELEASE_TIME` in
+`HOTEL_TIMEZONE`. The release worker runs every five minutes. With
+`ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY=true`, those held rooms are also removed
+from date-based online inventory. With `AUTO_RELEASE_WITHOUT_CHECKOUT=false`,
+an occupied room without a recorded checkout stays held and appears as a
+front-desk alert until staff verifies or frees it. Set check-in/out display
+times only after the hotel confirms them; blank values are omitted from guest
+booking pages.
 
 Production settings (`config/settings/prod.py`) enforce:
 
