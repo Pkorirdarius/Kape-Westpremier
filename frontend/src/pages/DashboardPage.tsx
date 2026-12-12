@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { BrandLockup } from '../components/Logo';
 import { Link } from '../components/LocalizedLink';
+import { PaymentsPanel } from '../components/PaymentsPanel';
 
 import { usePageMeta } from '../components/Page';
 import { useToast } from '../components/ToastProvider';
@@ -1487,6 +1488,7 @@ function FrontDeskBoard({ user }: { user: User }) {
               hotelTimezoneReady={Boolean(hotelSettings.data?.timezone)}
             />
           ) : null}
+          <PaymentsPanel user={user} />
           {user.capabilities.export_guest_data ? <ReportsPanel /> : null}
 
           <p className="mt-6 flex items-center justify-center gap-2 text-center text-[10px] text-white/55">

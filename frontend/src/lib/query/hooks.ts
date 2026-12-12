@@ -50,6 +50,7 @@ import {
   initiateBookingPayment,
   initiateGymPayment,
   manualMatchPayment,
+  refreshPaymentStatus,
   sendContactMessage,
   setStaffRoomStatus,
   checkOutStaffRoom,
@@ -518,6 +519,18 @@ export function usePaymentReviewQueue(options: Enabled = {}) {
     queryFn: getPaymentReviewQueue,
     enabled: options.enabled ?? true,
     retry: false,
+  });
+}
+
+export function usePaymentRefreshMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (reference: string) => refreshPaymentStatus(reference),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['staff', 'payments'] });
+      void client.invalidateQueries({ queryKey: ['frontdesk'] });
+      void client.invalidateQueries({ queryKey: ['staff', 'reports'] });
+    },
   });
 }
 

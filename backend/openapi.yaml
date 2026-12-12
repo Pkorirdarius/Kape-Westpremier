@@ -3041,6 +3041,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaymentRow'
           description: ''
+  /api/v1/staff/payments/{reference}/refresh/:
+    post:
+      operationId: v1_staff_payments_refresh_create
+      description: Ask the provider for a fresh status, for the front desk to re-check.
+      parameters:
+      - in: path
+        name: reference
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff payments
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentRefreshResponse'
+          description: ''
   /api/v1/staff/payments/{reference}/refund/:
     get:
       operationId: v1_staff_payments_refund_retrieve
@@ -4456,6 +4477,26 @@ components:
       - name
       - room_type
       - sleeps
+    BankProofSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        note:
+          type: string
+        original_name:
+          type: string
+        size_bytes:
+          type: integer
+      required:
+      - created_at
+      - id
+      - note
+      - original_name
+      - size_bytes
     BankProofUploadRequest:
       type: object
       properties:
@@ -4524,6 +4565,10 @@ components:
           type: string
           format: date-time
           nullable: true
+        proofs:
+          type: array
+          items:
+            $ref: '#/components/schemas/BankProofSummary'
         target_minutes:
           type: integer
       required:
@@ -4539,6 +4584,7 @@ components:
       - payment_reference
       - phone
       - proof_count
+      - proofs
       - provider_reference
       - requires_review
       - review_reason
@@ -8159,6 +8205,48 @@ components:
       - bank
       - methods
       - sandbox
+    PaymentRefreshResponse:
+      type: object
+      properties:
+        reference:
+          type: string
+        public_id:
+          type: string
+          format: uuid
+        provider:
+          type: string
+        provider_display:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        booking_reference:
+          type: string
+          nullable: true
+        requires_review:
+          type: boolean
+        review_reason:
+          type: string
+        changed:
+          type: boolean
+        outcome:
+          type: string
+        message:
+          type: string
+      required:
+      - booking_reference
+      - changed
+      - message
+      - outcome
+      - provider
+      - provider_display
+      - public_id
+      - reference
+      - requires_review
+      - review_reason
+      - status
+      - status_display
     PaymentReportGroup:
       type: object
       properties:

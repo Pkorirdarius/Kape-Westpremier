@@ -63,6 +63,40 @@ function queueItem(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function bankTransferItem(overrides: Record<string, unknown> = {}) {
+  const now = Date.now();
+  return {
+    payment_public_id: '11111111-1111-4111-8111-111111111111',
+    payment_reference: 'PAY-2026-0100',
+    booking_id: 41,
+    booking_reference: 'WP-2026-0041',
+    guest_name: 'Amina Wanjiku',
+    phone: '254712345678',
+    amount: 19400,
+    currency: 'KES',
+    provider_reference: '',
+    status: 'pending',
+    requires_review: false,
+    review_reason: '',
+    hold_expires_at: new Date(now + 600_000).toISOString(),
+    seconds_left: 600,
+    overdue: false,
+    proof_count: 1,
+    latest_proof_at: new Date(now).toISOString(),
+    proofs: [
+      {
+        id: 5,
+        created_at: new Date(now).toISOString(),
+        note: 'Equity transfer',
+        original_name: 'proof.png',
+        size_bytes: 1200,
+      },
+    ],
+    target_minutes: 10,
+    ...overrides,
+  };
+}
+
 function actionBody(
   item: Record<string, unknown>,
   action: 'confirm' | 'decline' | 'undo',
@@ -93,6 +127,7 @@ function mockFetch(
     exportGuestData?: boolean;
     newBookingCount?: number;
     roomReleaseAlert?: boolean;
+    bankTransfer?: boolean;
   } = {},
 ) {
   let authenticated = options.authenticated ?? false;
@@ -223,6 +258,18 @@ function mockFetch(
         new_booking_window_minutes: 10,
         room_allocation_alerts: [],
         items: queue,
+      });
+    }
+    if (url.includes('/staff/frontdesk/bank-transfers/') && method === 'GET') {
+      return jsonResponse(200, {
+        generated_at: new Date().toISOString(),
+        items: options.bankTransfer ? [bankTransferItem()] : [],
+      });
+    }
+    if (url.includes('/staff/payments/review/') && method === 'GET') {
+      return jsonResponse(200, {
+        generated_at: new Date().toISOString(),
+        results: [],
       });
     }
     if (url.includes('/staff/frontdesk/activity/') && method === 'GET') {
@@ -595,6 +642,44 @@ describe('DashboardPage', () => {
       expect(JSON.parse(String(holdCall?.[1]?.body))).toEqual({
         reason: 'Late checkout',
         expected_release_at: '2030-01-03T15:00:00.000Z',
+      });
+    });
+  });
+
+  it('confirms a bank transfer with the bank reference and amount', async () => {
+    const fetchMock = mockFetch({ authenticated: true, bankTransfer: true });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderDashboard();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Bank transfers' }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: /View proof/ }),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Bank reference'), 'BNK123');
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(([input, init]) => {
+        if (
+          !String(input).includes('/staff/frontdesk/actions/') ||
+          init?.method !== 'POST'
+        ) {
+          return false;
+        }
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return body.bank_reference === 'BNK123';
+      });
+      expect(call).toBeTruthy();
+      expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({
+        entity_type: 'booking',
+        entity_id: 41,
+        action: 'confirm',
+        bank_reference: 'BNK123',
+        amount: 19400,
       });
     });
   });

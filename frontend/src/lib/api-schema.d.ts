@@ -1391,6 +1391,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/payments/{reference}/refresh/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ask the provider for a fresh status, for the front desk to re-check. */
+        post: operations["v1_staff_payments_refresh_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/payments/{reference}/refund/": {
         parameters: {
             query?: never;
@@ -1827,6 +1844,14 @@ export interface components {
             fits_guests: boolean;
             from_price: number | null;
         };
+        BankProofSummary: {
+            id: number;
+            /** Format: date-time */
+            created_at: string;
+            note: string;
+            original_name: string;
+            size_bytes: number;
+        };
         BankProofUploadRequest: {
             reference: string;
             email?: string;
@@ -1856,6 +1881,7 @@ export interface components {
             proof_count: number;
             /** Format: date-time */
             latest_proof_at: string | null;
+            proofs: components["schemas"]["BankProofSummary"][];
             target_minutes: number;
         };
         BankQueueResponse: {
@@ -3364,6 +3390,21 @@ export interface components {
             methods: components["schemas"]["PaymentMethodRow"][];
             bank: unknown;
             sandbox: boolean;
+        };
+        PaymentRefreshResponse: {
+            reference: string;
+            /** Format: uuid */
+            public_id: string;
+            provider: string;
+            provider_display: string;
+            status: string;
+            status_display: string;
+            booking_reference: string | null;
+            requires_review: boolean;
+            review_reason: string;
+            changed: boolean;
+            outcome: string;
+            message: string;
         };
         PaymentReportGroup: {
             provider: string;
@@ -7122,6 +7163,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentRow"];
+                };
+            };
+        };
+    };
+    v1_staff_payments_refresh_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentRefreshResponse"];
                 };
             };
         };
