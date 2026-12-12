@@ -128,12 +128,16 @@ function mockFetch(
     newBookingCount?: number;
     roomReleaseAlert?: boolean;
     bankTransfer?: boolean;
+    meStatus?: number;
+    meNetworkError?: boolean;
+    queue?: Array<Record<string, unknown>>;
   } = {},
 ) {
   let authenticated = options.authenticated ?? false;
   const exportGuestData = options.exportGuestData ?? false;
   const newBookingCount = options.newBookingCount ?? 0;
-  let queue: Array<Record<string, unknown>> = [
+  const meStatus = options.meStatus ?? 403;
+  let queue: Array<Record<string, unknown>> = options.queue ?? [
     queueItem(),
     queueItem({
       entity_type: 'table_booking',
@@ -201,12 +205,13 @@ function mockFetch(
       return jsonResponse(200, { timezone: 'Africa/Nairobi' });
     }
     if (url.includes('/staff/auth/me/')) {
+      if (options.meNetworkError) return Promise.reject(new TypeError('Failed to fetch'));
       return authenticated
         ? jsonResponse(200, staffBody(exportGuestData))
-        : jsonResponse(403, {
+        : jsonResponse(meStatus, {
             error: {
-              code: 'permission_denied',
-              message: 'You do not have permission to perform this action.',
+              code: meStatus === 401 ? 'not_authenticated' : 'permission_denied',
+              message: 'Staff access required.',
               fields: null,
               request_id: null,
             },
@@ -424,10 +429,22 @@ function renderDashboard() {
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
+  const store = new Map<string, string>();
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
+      clear: () => store.clear(),
+    },
+  });
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, 'setAppBadge');
+  Reflect.deleteProperty(navigator, 'clearAppBadge');
 });
 
 describe('DashboardPage', () => {
@@ -462,6 +479,35 @@ describe('DashboardPage', () => {
     expect(
       screen.queryByRole('heading', { name: 'Today at a glance' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows a sign-in prompt when the session check is unauthenticated', async () => {
+    vi.stubGlobal('fetch', mockFetch({ meStatus: 401 }));
+    renderDashboard();
+
+    expect(
+      await screen.findByText('Please sign in to open the front desk.'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows a permission message when the account is not front desk staff', async () => {
+    vi.stubGlobal('fetch', mockFetch({ meStatus: 403 }));
+    renderDashboard();
+
+    expect(
+      await screen.findByText('This account does not have front desk access.'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows a server-unreachable message when the session check fails', async () => {
+    vi.stubGlobal('fetch', mockFetch({ meNetworkError: true }));
+    renderDashboard();
+
+    expect(
+      await screen.findByText(
+        'We could not reach the hotel server. Check the connection and try again.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('alerts the desk when a booking arrived within ten minutes', async () => {
@@ -682,5 +728,124 @@ describe('DashboardPage', () => {
         amount: 19400,
       });
     });
+  it('clears only the app caches when staff sign out', async () => {
+    const deleteCache = vi.fn().mockResolvedValue(true);
+    vi.stubGlobal('caches', {
+      keys: vi.fn().mockResolvedValue([
+        'wp-front-desk-precache-v1',
+        'wp-front-desk-runtime-data',
+        'other-app-precache',
+      ]),
+      delete: deleteCache,
+    });
+    vi.stubGlobal('fetch', mockFetch({ authenticated: true }));
+    const user = userEvent.setup();
+    renderDashboard();
+
+    expect(await screen.findByText('WP-2026-0041')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    await waitFor(() => expect(deleteCache).toHaveBeenCalledTimes(2));
+    expect(deleteCache).toHaveBeenCalledWith('wp-front-desk-precache-v1');
+    expect(deleteCache).toHaveBeenCalledWith('wp-front-desk-runtime-data');
+    expect(deleteCache).not.toHaveBeenCalledWith('other-app-precache');
+  });
+
+  it('shows large focus controls and puts the new-booking count in the tab title and badge', async () => {
+    const setAppBadge = vi.fn().mockResolvedValue(undefined);
+    const clearAppBadge = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'setAppBadge', {
+      configurable: true,
+      value: setAppBadge,
+    });
+    Object.defineProperty(navigator, 'clearAppBadge', {
+      configurable: true,
+      value: clearAppBadge,
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      mockFetch({ authenticated: true, exportGuestData: true, newBookingCount: 3 }),
+    );
+    renderDashboard();
+
+    expect(await screen.findByText('WP-2026-0041')).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: /New bookings/ })).toHaveTextContent('3');
+    expect(screen.getByRole('button', { name: /Today's arrivals/ })).toHaveTextContent('4');
+    expect(screen.getByRole('button', { name: /Bank transfers pending/ })).toHaveTextContent('1');
+    expect(screen.getByRole('button', { name: /Payments to review/ })).toHaveTextContent('1');
+
+    await waitFor(() => expect(document.title).toMatch(/^\(3\)/));
+    expect(setAppBadge).toHaveBeenCalledWith(3);
+  });
+
+  it('lets staff enable the new-booking sound once from a user gesture', async () => {
+    class FakeAudioContext {
+      currentTime = 0;
+      destination = {};
+      createOscillator() {
+        return {
+          type: 'sine',
+          frequency: { setValueAtTime: vi.fn() },
+          connect: vi.fn(),
+          start: vi.fn(),
+          stop: vi.fn(),
+          onended: null,
+        };
+      }
+      createGain() {
+        return {
+          gain: {
+            setValueAtTime: vi.fn(),
+            exponentialRampToValueAtTime: vi.fn(),
+          },
+          connect: vi.fn(),
+        };
+      }
+      close() {
+        return Promise.resolve();
+      }
+    }
+
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    vi.stubGlobal('fetch', mockFetch({ authenticated: true }));
+    const user = userEvent.setup();
+    renderDashboard();
+
+    expect(await screen.findByText('WP-2026-0041')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enable booking sound' }));
+
+    expect(await screen.findByText('Sound on')).toBeInTheDocument();
+    expect(
+      screen.getByText('New-booking sound enabled on this device.'),
+    ).toBeInTheDocument();
+    expect(window.localStorage.getItem('frontdesk.sound.enabled')).toBe('1');
+  });
+
+  it('highlights a queue item that is inside the response target', async () => {
+    vi.stubGlobal(
+      'fetch',
+      mockFetch({
+        authenticated: true,
+        queue: [
+          queueItem({
+            id: 42,
+            reference: 'WP-NEAR',
+            guest_name: 'Near Target',
+            created_at: new Date(Date.now() - 2 * 60_000).toISOString(),
+            deadline_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+            seconds_remaining: 300,
+            overdue: false,
+          }),
+        ],
+      }),
+    );
+    renderDashboard();
+
+    expect(await screen.findByText('Near Target')).toBeInTheDocument();
+    const card = screen.getByText('Near Target').closest('article');
+    expect(card).toHaveClass('border-gold/50');
+    expect(card).toHaveTextContent('Within 10 min');
   });
 });

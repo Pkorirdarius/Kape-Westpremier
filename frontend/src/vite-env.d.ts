@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
+/// <reference types="vite-plugin-pwa/client" />
 
 interface ImportMetaEnv {
+  readonly VERCEL?: string;
   readonly VITE_API_URL?: string;
   readonly VITE_ANALYTICS_DOMAIN?: string;
   readonly VITE_HOTEL_NAME?: string;

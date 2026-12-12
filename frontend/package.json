@@ -3,10 +3,14 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": {
+    "node": "26.x"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/prerender.mjs && node scripts/check_performance_budget.mjs",
     "prerender": "node scripts/prerender.mjs",
+    "generate:pwa-icons": "node scripts/generate-pwa-icons.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -40,10 +44,12 @@
     "jsdom": "^29.1.1",
     "openapi-typescript": "^7.13.0",
     "postcss": "^8.4.49",
+    "sharp": "^0.35.6",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.72.1",
     "vite": "^6.0.5",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^4.1.12"
   },
   "dependencies": {

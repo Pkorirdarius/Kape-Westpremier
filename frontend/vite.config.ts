@@ -1,7 +1,9 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 import { hotelFromEnv, type BrandConfig } from './src/config/hotel';
 import { buildRobots, buildSitemap } from './src/lib/seo';
+import { pwaManifest, SERVICE_WORKER_URL, workboxOptions } from './src/pwa/sw-config';
 
 /**
  * Injects brand values into index.html at dev/build time so no brand string
@@ -79,7 +81,24 @@ export default defineConfig(({ mode }) => {
   const brand = hotelFromEnv(loadEnv(mode, process.cwd(), 'VITE_'));
 
   return {
-    plugins: [react(), brandHtml(brand), seoFiles(brand)],
+    // Vercel sets VERCEL=1 at build time; expose it so staff config notices
+    // can distinguish Vercel's SPA rewrite from a same-origin API proxy.
+    envPrefix: ['VITE_', 'VERCEL'],
+    plugins: [
+      react(),
+      brandHtml(brand),
+      seoFiles(brand),
+      VitePWA({
+        // Staff pages call useRegisterSW only after a production HTTPS check.
+        injectRegister: false,
+        registerType: 'prompt',
+        devOptions: { enabled: false },
+        filename: SERVICE_WORKER_URL.replace(/^\//, ''),
+        manifestFilename: 'manifest.webmanifest',
+        manifest: pwaManifest(brand),
+        workbox: workboxOptions(),
+      }),
+    ],
     server: {
       port: 5173,
       strictPort: true,

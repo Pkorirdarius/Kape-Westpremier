@@ -72,6 +72,8 @@ import type {
   TableBookingCreate,
   ContactMessageCreate,
 } from '../api/types';
+import { setPendingBadge } from '../../pwa/badge';
+import { clearFrontDeskAppCaches } from '../../pwa/cache';
 import type { AvailabilityParams, Contact } from './keys';
 import { queryKeys } from './keys';
 
@@ -423,6 +425,8 @@ export function useStaffLogoutMutation() {
       void client.resetQueries({ queryKey: queryKeys.staffMe });
       client.removeQueries({ queryKey: ['frontdesk'] });
       client.removeQueries({ queryKey: queryKeys.staffRooms });
+      setPendingBadge(0);
+      void clearFrontDeskAppCaches();
     },
   });
 }

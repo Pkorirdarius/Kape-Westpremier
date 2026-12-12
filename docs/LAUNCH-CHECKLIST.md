@@ -102,6 +102,34 @@ table and the UAT sign-off are complete.
 - [ ] Reports (`/staff/reports/overview|occupancy|payments`) verified for a
       director/data-manager account; CSV opens in Excel with correct totals.
 
+### Front desk PWA
+
+- [ ] Hotel/ICT supplied the exact Vercel origin, the public HTTPS backend
+      origin and a preview URL. `VITE_API_URL=<backend-origin>/api/v1` is set in
+      the **build** environment; no `/api/v1/...` request returns HTML.
+- [ ] Exact frontend origin is present in backend `CORS_ALLOWED_ORIGINS` and
+      `CSRF_TRUSTED_ORIGINS`; secure cookie and HTTPS flags are enabled.
+- [ ] `/sw.js` is served from the site root with `Cache-Control: no-cache`,
+      `/manifest.webmanifest` uses `application/manifest+json`, the SPA rewrites
+      remain intact, and the report-only CSP declares `worker-src` and
+      `manifest-src` as `'self'`.
+- [ ] Manifest is named “West Premier Front Desk” / “WP Desk”, starts at
+      `/dashboard`, opens standalone, and 192/512/maskable/Apple icons load.
+- [ ] Install/update controls appear only on signed-in staff pages over
+      production HTTPS. Safari/iOS shows the Add to Home Screen hint; guest
+      pages never register the worker.
+- [ ] Network tab confirms API, payment and callback requests are never served
+      from caches; no guest or payment data appears in the app caches.
+- [ ] Offline overlay and both static EN/SW offline pages work; sign-out clears
+      app caches and the pending badge.
+- [ ] New-booking banner, one-time sound enable, tab/app badge and the
+      10-minute target highlight are verified in EN and SW.
+- [ ] Lighthouse PWA/installability audit passes on the supplied preview URL;
+      score and install screenshot attached to UAT.
+- [ ] Deploy to staging first. **Install the PWA on one front desk machine for a
+      full day**, confirm alerts, refresh, sign-out and both languages, then
+      roll out to the rest of the desk.
+
 ## 4. Notifications
 
 - [ ] Booking confirmation, cancellation and reminder emails tested in EN and SW.
@@ -225,7 +253,7 @@ routes (`/dashboard`, `/booking/manage`) are not prerendered or indexable.
 - [x] Lighthouse mobile run: Home 88/93, Rooms 88, Booking 90 performance;
       accessibility, best practices and SEO all 100 on the stable runs.
       `npm run build` also enforces static budgets for entry JS (500 KiB), total
-      JS (830 KiB), CSS (80 KiB), prerendered HTML (96 KiB) and largest WebP
+      JS (850 KiB), CSS (80 KiB), prerendered HTML (96 KiB) and largest WebP
       (256 KiB); the latest build passes all five.
 - [x] `axe-core` checks pass on Home, Rooms, Facilities, Offers, Contact and
       Booking in EN and `/sw`, plus a real-browser axe run on Home.

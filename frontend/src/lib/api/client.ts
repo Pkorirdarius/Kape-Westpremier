@@ -189,5 +189,22 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw normaliseError(response.status, payload, retryAfterSeconds(response.headers));
   }
 
+  if (!contentType.includes('application/json') || payload === null) {
+    // A Vercel SPA rewrite returns index.html with HTTP 200 when VITE_API_URL
+    // is missing. Treat that as a configuration error instead of casting HTML
+    // into a user/session object.
+    throw new ApiError(
+      response.status,
+      {
+        code: 'invalid_response',
+        message:
+          'The hotel server did not return JSON. Check that the API URL points to the backend.',
+        fields: null,
+        request_id: null,
+      },
+      retryAfterSeconds(response.headers),
+    );
+  }
+
   return payload as T;
 }

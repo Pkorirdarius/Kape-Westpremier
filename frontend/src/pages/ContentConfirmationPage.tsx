@@ -6,6 +6,7 @@ import {
   useContentConfirmation,
   useStaffMe,
 } from '../lib/query/hooks';
+import { FrontDeskPwa } from '../pwa/FrontDeskPwa';
 
 function formatUpdated(iso: string, language: string): string {
   const date = new Date(iso);
@@ -65,6 +66,7 @@ export function ContentConfirmationPage() {
 
   return (
     <div className="min-h-screen bg-[#071a14] text-white">
+      <FrontDeskPwa />
       <header className="border-b border-white/10 bg-forest-dark">
         <div className="mx-auto flex min-h-[68px] max-w-[1200px] items-center justify-between gap-4 px-4 lg:px-8">
           <Link to="/dashboard" className="inline-flex min-h-[44px] items-center gap-2 text-sm text-white/70 transition hover:text-white">

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0B3B2E" />
+    <title>Front desk offline</title>
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #071a14;
+        color: #f6f2ea;
+        font-family: system-ui, sans-serif;
+        text-align: center;
+      }
+      main { max-width: 32rem; padding: 2rem; }
+      h1 { font-family: Georgia, serif; font-size: 2rem; margin: 0 0 1rem; }
+      p { color: #c9d6cf; line-height: 1.6; }
+      a {
+        display: inline-block;
+        margin-top: 1.5rem;
+        min-height: 44px;
+        padding: 0.75rem 1.5rem;
+        border-radius: 999px;
+        background: #e8993a;
+        color: #071a14;
+        font-weight: 700;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>You are offline</h1>
+      <p>
+        Front desk bookings and payments need an internet connection. Your
+        saved work is safe on the server. Reconnect, then try again — no
+        booking or payment data is stored on this device.
+      </p>
+      <a href="/dashboard">Try again</a>
+    </main>
+  </body>
+</html>
