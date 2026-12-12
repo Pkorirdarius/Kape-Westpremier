@@ -60,7 +60,11 @@ def test_front_desk_occupied_room_reduces_website_availability(
 
     booking = _book(room_type, meal_plan, stay_dates)
 
-    assert booking.room == room
+    # Manual occupancy only removes the room from today/past counts, but the
+    # allocator still refuses a room with no known release date (decision 24),
+    # so the guest gets the other room.
+    assert booking.room is not None
+    assert booking.room != room
     assert available_rooms(room_type, checkin, checkout) == 1
 
 

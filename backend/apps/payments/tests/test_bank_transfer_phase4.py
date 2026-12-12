@@ -240,3 +240,40 @@ def test_expired_hold_then_received_cannot_be_confirmed(api, room_type, meal_pla
     api.force_login(staff)
     res = api.post("/api/v1/staff/frontdesk/actions/", {"entity_type": "booking", "entity_id": booking.pk, "action": "confirm", "bank_reference": "LATE1", "amount": int(payment.amount)}, format="json")
     assert res.status_code == 400
+
+
+def test_bank_queue_exposes_proof_ids_for_front_desk(api, room_type, meal_plan, django_user_model):
+    _configure_bank()
+    booking = _booking(room_type=room_type, meal_plan=meal_plan)
+    payment = _pending_bank_payment(booking)
+    staff = django_user_model.objects.create_user(
+        username="fd-proofs", password="pass12345", role=UserRole.FRONT_DESK, is_staff=True
+    )
+    api.force_login(staff)
+
+    empty = api.get("/api/v1/staff/frontdesk/bank-transfers/")
+    assert empty.status_code == 200
+    assert len(empty.data["items"]) == 1
+    assert empty.data["items"][0]["proofs"] == []
+    assert empty.data["items"][0]["proof_count"] == 0
+
+    upload = api.post(
+        f"/api/v1/payments/{payment.public_id}/bank-proof/",
+        {
+            "reference": booking.reference,
+            "email": "amina@example.com",
+            "file": _png_file(),
+            "note": "Equity transfer",
+        },
+        format="multipart",
+    )
+    assert upload.status_code == 201
+    proof = BankTransferProof.objects.get(payment=payment)
+
+    res = api.get("/api/v1/staff/frontdesk/bank-transfers/")
+    assert res.status_code == 200
+    item = res.data["items"][0]
+    assert item["proof_count"] == 1
+    assert item["proofs"][0]["id"] == proof.pk
+    assert item["proofs"][0]["note"] == "Equity transfer"
+    assert item["proofs"][0]["size_bytes"] > 0

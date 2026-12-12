@@ -140,6 +140,14 @@ class EscalateResponseSerializer(serializers.Serializer):
     escalated = serializers.IntegerField()
 
 
+class BankProofSummarySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    created_at = serializers.DateTimeField()
+    note = serializers.CharField(allow_blank=True)
+    original_name = serializers.CharField(allow_blank=True)
+    size_bytes = serializers.IntegerField()
+
+
 class BankQueueItemSerializer(serializers.Serializer):
     payment_public_id = serializers.UUIDField()
     payment_reference = serializers.CharField()
@@ -158,6 +166,7 @@ class BankQueueItemSerializer(serializers.Serializer):
     overdue = serializers.BooleanField()
     proof_count = serializers.IntegerField()
     latest_proof_at = serializers.DateTimeField(allow_null=True)
+    proofs = BankProofSummarySerializer(many=True)
     target_minutes = serializers.IntegerField()
 
 

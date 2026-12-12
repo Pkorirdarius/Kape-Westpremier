@@ -1,11 +1,11 @@
 from decimal import Decimal
 
 from django.conf import settings
-from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateRangeField, RangeOperators
 from django.db import models
 from django.db.models import F, Func, Q, Value
 
+from apps.common.constraints import PostgresExclusionConstraint
 from apps.common.models import TimeStampedModel
 from apps.rates.models import MealPlan, RatePlan
 from apps.rooms.models import RoomType
@@ -141,7 +141,7 @@ class Booking(TimeStampedModel):
             models.Index(fields=["phone"]),
         ]
         constraints = [
-            ExclusionConstraint(
+            PostgresExclusionConstraint(
                 name="no_double_assigned_paid_room",
                 expressions=[
                     ("room", RangeOperators.EQUAL),

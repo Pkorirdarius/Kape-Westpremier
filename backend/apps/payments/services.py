@@ -389,6 +389,83 @@ def _mark_for_review(
     return payment
 
 
+FINAL_PAYMENT_STATUSES = (
+    Payment.Status.SUCCEEDED,
+    Payment.Status.FAILED,
+    Payment.Status.CANCELLED,
+    Payment.Status.EXPIRED,
+    Payment.Status.REFUNDED,
+    Payment.Status.PARTIALLY_REFUNDED,
+)
+
+
+def refresh_payment_status(payment: Payment) -> dict:
+    """Re-check one payment with its provider for front-desk staff.
+
+    Only the provider adapters' normal verification paths may settle a payment;
+    this helper never marks money as received on its own. Bank transfers stay a
+    manual desk confirmation against the bank statement.
+    """
+
+    before = payment.status
+    if before in FINAL_PAYMENT_STATUSES:
+        return {
+            "outcome": "final",
+            "changed": False,
+            "status": before,
+            "message": "This payment is already final.",
+        }
+    if payment.provider == Payment.Provider.BANK_TRANSFER:
+        return {
+            "outcome": "manual",
+            "changed": False,
+            "status": before,
+            "message": (
+                "Check the bank statement, then confirm the transfer from the "
+                "bank transfer queue."
+            ),
+        }
+    try:
+        if payment.provider == Payment.Provider.MPESA:
+            from .mpesa import query_stale_mpesa_payments
+
+            counts = query_stale_mpesa_payments(payment=payment)
+            outcome = "error" if counts["errors"] else "queried"
+            message = (
+                "M-Pesa could not be queried. Try again or confirm from the bank."
+                if counts["errors"]
+                else "M-Pesa status refreshed."
+            )
+        elif payment.provider == Payment.Provider.CARD:
+            from .card import verify_card_payment
+
+            result = verify_card_payment(payment, source="staff")
+            outcome = result.get("outcome", "pending")
+            message = result.get("reason") or "Card status refreshed."
+        else:
+            return {
+                "outcome": "unsupported",
+                "changed": False,
+                "status": before,
+                "message": "This payment method cannot be queried.",
+            }
+    except ProviderDisabled as exc:
+        return {
+            "outcome": "disabled",
+            "changed": False,
+            "status": before,
+            "message": str(exc),
+        }
+
+    payment.refresh_from_db()
+    return {
+        "outcome": outcome,
+        "changed": payment.status != before,
+        "status": payment.status,
+        "message": message,
+    }
+
+
 def _mpesa_amount_error(payment: Payment, raw_amount) -> str:
     """Return a human-readable error when a callback's amount is not trusted."""
 

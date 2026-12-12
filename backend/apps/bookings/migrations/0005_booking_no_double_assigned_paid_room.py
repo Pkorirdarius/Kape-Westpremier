@@ -1,8 +1,9 @@
-from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateRangeField, RangeOperators
 from django.contrib.postgres.operations import BtreeGistExtension
 from django.db import migrations
 from django.db.models import F, Func, Q, Value
+
+from apps.common.constraints import PostgresExclusionConstraint
 
 
 def _add_constraint_on_postgres(apps, schema_editor):
@@ -47,7 +48,7 @@ class Migration(migrations.Migration):
             state_operations=[
                 migrations.AddConstraint(
                     model_name="booking",
-                    constraint=ExclusionConstraint(
+                    constraint=PostgresExclusionConstraint(
                         name="no_double_assigned_paid_room",
                         expressions=[
                             ("room", RangeOperators.EQUAL),
