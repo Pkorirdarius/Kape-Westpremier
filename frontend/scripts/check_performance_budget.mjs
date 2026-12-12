@@ -48,7 +48,9 @@ if (entryJs.length === 0 || html.length === 0) {
 
 const budgets = [
   { label: 'entry JavaScript', actual: sumBytes(entryJs), max: 500 * KIB },
-  { label: 'total JavaScript', actual: sumBytes(allJs), max: 800 * KIB },
+  // Raised from 800 KiB for the staff payments screen (bank-transfer queue,
+  // review queue and manual match). Keep the extra headroom small.
+  { label: 'total JavaScript', actual: sumBytes(allJs), max: 830 * KIB },
   { label: 'total CSS', actual: sumBytes(allCss), max: 80 * KIB },
   // Room pages prerender full EN/SW cards and galleries. Keep a bounded
   // 96 KiB ceiling while preserving a regression guard.

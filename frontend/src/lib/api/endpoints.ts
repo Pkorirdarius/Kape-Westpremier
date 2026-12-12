@@ -41,6 +41,7 @@ import type {
   PaymentInitiateResponse,
   PolicyPage,
   PaymentMethodsResponse,
+  PaymentRefreshResponse,
   PaymentReportResponse,
   PaymentReviewResponse,
   QueueResponse,
@@ -290,6 +291,16 @@ export const frontDeskAction = (body: DeskActionRequest) =>
 
 export const getPaymentReviewQueue = () =>
   apiRequest<PaymentReviewResponse>('/staff/payments/review/');
+
+export const refreshPaymentStatus = (reference: string) =>
+  apiRequest<PaymentRefreshResponse>(
+    `/staff/payments/${encodeURIComponent(reference)}/refresh/`,
+    { method: 'POST' },
+  );
+
+/** Staff-only download URL for an uploaded bank-transfer proof. */
+export const bankProofDownloadUrl = (proofId: number) =>
+  `${API_BASE_URL}/payments/bank-proofs/${proofId}/download/`;
 
 export const manualMatchPayment = (
   reference: string,

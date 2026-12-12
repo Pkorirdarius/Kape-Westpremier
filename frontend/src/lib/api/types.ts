@@ -62,6 +62,7 @@ export type BankQueueItem = Schemas['BankQueueItem'];
 export type BankQueueResponse = Schemas['BankQueueResponse'];
 export type PaymentReviewRow = Schemas['PaymentReviewRow'];
 export type PaymentReviewResponse = Schemas['PaymentReviewResponse'];
+export type PaymentRefreshResponse = Schemas['PaymentRefreshResponse'];
 export type RefundPreview = Schemas['RefundPreview'];
 export type RefundRow = Schemas['RefundRow'];
 export type PaymentReportGroup = Schemas['PaymentReportGroup'];
