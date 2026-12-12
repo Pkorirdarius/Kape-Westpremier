@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.bookings.models import Booking, BookingStatus, BookingStatusEvent
 from apps.bookings.state import restore_booking_status, transition_booking
 from apps.common.audit import record_audit
+from apps.common.errors import PublicError
 from apps.common.models import AuditLog, HotelSetting
 from apps.common.utils import as_kes_int
 from apps.facilities.models import (
@@ -26,8 +27,8 @@ from .models import BookingAlertAck, DeskAction
 NEW_BOOKING_ALERT_MINUTES = 10
 
 
-class ActionError(ValueError):
-    pass
+class ActionError(PublicError):
+    """A front-desk validation error with a curated, staff-facing message."""
 
 
 def _latest_pending_event(booking: Booking):

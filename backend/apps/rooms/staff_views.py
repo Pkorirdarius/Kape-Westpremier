@@ -17,7 +17,12 @@ from .serializers import (
     RoomHoldSerializer,
     RoomTypeStaffSerializer,
 )
-from .room_release import mark_room_checked_out, place_room_hold, set_room_status
+from .room_release import (
+    RoomActionError,
+    mark_room_checked_out,
+    place_room_hold,
+    set_room_status,
+)
 
 
 @extend_schema(tags=["staff rooms"])
@@ -96,8 +101,8 @@ class RoomViewSet(
         room = self.get_object()
         try:
             mark_room_checked_out(room.pk, actor=request.user, request=request)
-        except ValueError as exc:
-            raise ValidationError({"detail": "Unable to check out this room."}) from exc
+        except RoomActionError as exc:
+            raise ValidationError({"detail": exc.public_message}) from exc
         room.refresh_from_db()
         return Response(RoomStaffSerializer(room).data)
 
@@ -115,8 +120,8 @@ class RoomViewSet(
                 actor=request.user,
                 request=request,
             )
-        except ValueError as exc:
-            raise ValidationError({"detail": "Unable to place room on hold."}) from exc
+        except RoomActionError as exc:
+            raise ValidationError({"detail": exc.public_message}) from exc
         room.refresh_from_db()
         return Response(RoomStaffSerializer(room).data)
 
