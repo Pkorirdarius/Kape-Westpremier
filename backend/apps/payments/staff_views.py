@@ -7,6 +7,8 @@ shape responses; they never calculate a price or a refund amount.
 
 from __future__ import annotations
 
+import logging
+
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -34,6 +36,8 @@ from apps.payments.services import (
     refresh_payment_status,
 )
 from apps.payments.transitions import record_payment_event
+
+logger = logging.getLogger(__name__)
 
 
 def _payment_or_404(reference: str) -> Payment:
@@ -405,7 +409,12 @@ class PaymentRefundView(APIView):
         try:
             refund = create_refund(**kwargs)
         except RefundError as exc:
-            raise ValidationError({"detail": str(exc)}) from exc
+            logger.exception(
+                "Refund creation failed for payment reference=%s, actor_id=%s",
+                payment.reference,
+                getattr(request.user, "id", None),
+            )
+            raise ValidationError({"detail": "Unable to process refund request."}) from exc
         refund = request_provider_refund(refund, actor=request.user)
         return Response(
             RefundRowSerializer(refund).data, status=status.HTTP_201_CREATED
