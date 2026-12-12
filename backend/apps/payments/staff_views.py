@@ -331,6 +331,14 @@ class PaymentManualMatchView(APIView):
                     payment = complete_payment(
                         payment=payment,
                         success=True,
+                        provider_reference=payment.provider_reference,
+                        raw_response={"matched_by_staff": True},
+                    )
+                except PaymentError as exc:
+                    logger.exception(
+                        "Manual payment match failed for payment reference=%s",
+                        payment.reference,
+                    )
                     raise ValidationError(
                         {
                             "detail": (
@@ -339,10 +347,6 @@ class PaymentManualMatchView(APIView):
                             )
                         }
                     ) from exc
-                        raw_response={"matched_by_staff": True},
-                    )
-                except PaymentError as exc:
-                    raise ValidationError({"detail": str(exc)}) from exc
 
         return Response(
             PaymentRowSerializer(
@@ -421,7 +425,7 @@ class PaymentRefundView(APIView):
                 payment.reference,
                 getattr(request.user, "id", None),
             )
-            raise ValidationError({"detail": "Unable to process refund request."}) from exc
+            raise ValidationError({"detail": exc.public_message}) from exc
         refund = request_provider_refund(refund, actor=request.user)
         return Response(
             RefundRowSerializer(refund).data, status=status.HTTP_201_CREATED

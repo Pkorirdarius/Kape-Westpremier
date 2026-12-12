@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from apps.bookings.models import Booking, BookingStatus
 from apps.common.audit import record_audit
+from apps.common.errors import PublicError
 from apps.common.utils import hotel_now, hotel_tz
 
 from .models import Room
@@ -17,6 +18,10 @@ RELEASE_BOOKING_STATUSES = (
     BookingStatus.PENDING_CONFIRMATION,
     BookingStatus.CONFIRMED,
 )
+
+
+class RoomActionError(PublicError):
+    """A room check-out or hold error with a curated, staff-facing message."""
 
 
 def scheduled_room_release_at(departure: date) -> datetime:
@@ -98,7 +103,7 @@ def _newer_current_booking(booking: Booking, *, today: date) -> bool:
 def mark_room_checked_out(room_id: int, *, actor=None, request=None) -> Booking:
     room, booking = _lock_room_and_current_booking(room_id)
     if booking is None:
-        raise ValueError("No current booking is assigned to this room.")
+        raise RoomActionError("No current booking is assigned to this room.")
     if booking.checked_out_at is None:
         booking.checked_out_at = timezone.now()
         booking.room_release_alerted_at = None
@@ -127,13 +132,13 @@ def place_room_hold(
 ) -> Booking:
     room, booking = _lock_room_and_current_booking(room_id)
     if booking is None:
-        raise ValueError("No current booking is assigned to this room.")
+        raise RoomActionError("No current booking is assigned to this room.")
     if not reason.strip():
-        raise ValueError("A reason is required for a room hold.")
+        raise RoomActionError("A reason is required for a room hold.")
     if timezone.is_naive(expected_release_at):
-        raise ValueError("Expected release time must include a timezone.")
+        raise RoomActionError("Expected release time must include a timezone.")
     if expected_release_at <= timezone.now():
-        raise ValueError("Expected release time must be in the future.")
+        raise RoomActionError("Expected release time must be in the future.")
 
     booking.room_hold_reason = reason.strip()
     booking.room_release_override_at = expected_release_at
