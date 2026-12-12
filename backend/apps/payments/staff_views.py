@@ -331,7 +331,14 @@ class PaymentManualMatchView(APIView):
                     payment = complete_payment(
                         payment=payment,
                         success=True,
-                        provider_reference=payment.provider_reference,
+                    raise ValidationError(
+                        {
+                            "detail": (
+                                "We could not confirm this payment right now. "
+                                "Please try again."
+                            )
+                        }
+                    ) from exc
                         raw_response={"matched_by_staff": True},
                     )
                 except PaymentError as exc:
