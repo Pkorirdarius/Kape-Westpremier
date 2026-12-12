@@ -181,9 +181,9 @@ class BookingCreateView(APIView):
                 },
                 request=request,
             )
-            raise Conflict(str(exc))
+            raise Conflict("No availability for the selected dates.")
         except SoldOutError as exc:
-            raise Conflict(str(exc))
+            raise Conflict("Selected room is sold out.")
 
         if data.get("marketing_consent"):
             email = data["email"].strip().lower()
