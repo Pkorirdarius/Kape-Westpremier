@@ -281,10 +281,16 @@ class FrontDeskActionView(APIView):
                 amount=data.get("amount"),
                 request=request,
             )
-        except ActionError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        except IllegalTransition as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        except ActionError:
+            return Response(
+                {"detail": "Unable to process the requested action."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except IllegalTransition:
+            return Response(
+                {"detail": "Action cannot be performed in the current state."},
+                status=status.HTTP_409_CONFLICT,
+            )
         return Response(DeskActionSerializer(action).data, status=status.HTTP_201_CREATED)
 
 
