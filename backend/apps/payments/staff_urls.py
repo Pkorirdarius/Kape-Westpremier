@@ -2,6 +2,7 @@ from django.urls import path
 
 from .staff_views import (
     PaymentManualMatchView,
+    PaymentRefreshView,
     PaymentRefundPreviewView,
     PaymentRefundView,
     PaymentReviewQueueView,
@@ -9,6 +10,11 @@ from .staff_views import (
 
 urlpatterns = [
     path("review/", PaymentReviewQueueView.as_view(), name="staff-payment-review"),
+    path(
+        "<str:reference>/refresh/",
+        PaymentRefreshView.as_view(),
+        name="staff-payment-refresh",
+    ),
     path(
         "<str:reference>/match/",
         PaymentManualMatchView.as_view(),

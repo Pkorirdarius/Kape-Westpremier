@@ -28,7 +28,11 @@ from apps.payments.refunds import (
     refunded_total,
     request_provider_refund,
 )
-from apps.payments.services import PaymentError, complete_payment
+from apps.payments.services import (
+    PaymentError,
+    complete_payment,
+    refresh_payment_status,
+)
 from apps.payments.transitions import record_payment_event
 
 
@@ -135,6 +139,21 @@ class PaymentRowSerializer(serializers.Serializer):
     review_reason = serializers.CharField(allow_blank=True)
 
 
+class PaymentRefreshResponseSerializer(serializers.Serializer):
+    reference = serializers.CharField()
+    public_id = serializers.UUIDField()
+    provider = serializers.CharField()
+    provider_display = serializers.CharField()
+    status = serializers.CharField()
+    status_display = serializers.CharField()
+    booking_reference = serializers.CharField(allow_null=True, allow_blank=True)
+    requires_review = serializers.BooleanField()
+    review_reason = serializers.CharField(allow_blank=True)
+    changed = serializers.BooleanField()
+    outcome = serializers.CharField()
+    message = serializers.CharField(allow_blank=True)
+
+
 @extend_schema(tags=["staff payments"])
 class PaymentReviewQueueView(APIView):
     permission_classes = [CanAccessFrontDesk]
@@ -187,6 +206,50 @@ class PaymentReviewQueueView(APIView):
                 "generated_at": timezone.now(),
                 "results": PaymentReviewRowSerializer(rows, many=True).data,
             }
+        )
+
+
+@extend_schema(tags=["staff payments"])
+class PaymentRefreshView(APIView):
+    """Ask the provider for a fresh status, for the front desk to re-check."""
+
+    permission_classes = [CanAccessFrontDesk]
+
+    @extend_schema(request=None, responses=PaymentRefreshResponseSerializer)
+    def post(self, request, reference: str):
+        payment = _payment_or_404(reference)
+        result = refresh_payment_status(payment)
+        record_audit(
+            "payments.staff_refresh",
+            actor=request.user,
+            entity_type="payment",
+            entity_id=str(payment.public_id),
+            metadata={
+                "outcome": result["outcome"],
+                "status": result["status"],
+                "changed": result["changed"],
+            },
+            request=request,
+        )
+        return Response(
+            PaymentRefreshResponseSerializer(
+                {
+                    "reference": payment.reference,
+                    "public_id": payment.public_id,
+                    "provider": payment.provider,
+                    "provider_display": payment.get_provider_display(),
+                    "status": payment.status,
+                    "status_display": payment.get_status_display(),
+                    "booking_reference": (
+                        payment.booking.reference if payment.booking else None
+                    ),
+                    "requires_review": payment.requires_review,
+                    "review_reason": payment.review_reason,
+                    "changed": result["changed"],
+                    "outcome": result["outcome"],
+                    "message": result["message"],
+                }
+            ).data
         )
 
 

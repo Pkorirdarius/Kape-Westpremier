@@ -190,13 +190,15 @@ def bank_transfer_queue() -> list[dict]:
             booking__status=BookingStatus.PENDING_PAYMENT,
         )
         .select_related("booking", "booking__room_type")
+        .prefetch_related("bank_proofs")
         .order_by("booking__hold_expires_at", "created_at")
     )
     for payment in payments:
         booking = payment.booking
         hold = booking.hold_expires_at
         seconds_left = int((hold - now).total_seconds()) if hold else None
-        proof = payment.bank_proofs.order_by("-created_at").first()
+        proofs = list(payment.bank_proofs.all())
+        latest_proof = proofs[0] if proofs else None
         items.append(
             {
                 "payment_public_id": str(payment.public_id),
@@ -214,8 +216,20 @@ def bank_transfer_queue() -> list[dict]:
                 "hold_expires_at": hold.isoformat() if hold else None,
                 "seconds_left": seconds_left,
                 "overdue": bool(seconds_left is not None and seconds_left <= 0),
-                "proof_count": payment.bank_proofs.count(),
-                "latest_proof_at": proof.created_at.isoformat() if proof else None,
+                "proof_count": len(proofs),
+                "latest_proof_at": (
+                    latest_proof.created_at.isoformat() if latest_proof else None
+                ),
+                "proofs": [
+                    {
+                        "id": proof.pk,
+                        "created_at": proof.created_at.isoformat(),
+                        "note": proof.note,
+                        "original_name": proof.original_name,
+                        "size_bytes": proof.size_bytes,
+                    }
+                    for proof in proofs[:5]
+                ],
                 "target_minutes": settings_obj.frontdesk_target_minutes,
             }
         )
