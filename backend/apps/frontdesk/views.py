@@ -284,7 +284,11 @@ class FrontDeskActionView(APIView):
         except ActionError:
             return Response(
                 {"detail": "Unable to process the requested action."},
-                status=status.HTTP_400_BAD_REQUEST,
+            logger.warning("Illegal transition in front desk action: %s", exc)
+            return Response(
+                {"detail": "Action cannot be applied in the current state."},
+                status=status.HTTP_409_CONFLICT,
+            )
             )
         except IllegalTransition:
             return Response(
