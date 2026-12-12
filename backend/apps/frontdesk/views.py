@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 
 from django.db import transaction
@@ -28,6 +29,8 @@ from .services import (
     recent_activity,
     room_allocation_alerts,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class DeskActionRequestSerializer(serializers.Serializer):
@@ -215,7 +218,11 @@ class FrontDeskAcknowledgeAlertView(APIView):
                 actor=request.user,
             )
         except ActionError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            logger.exception("Failed to acknowledge booking alert", exc_info=exc)
+            return Response(
+                {"detail": "Unable to acknowledge booking alert."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         alert = next(
             (
                 row
