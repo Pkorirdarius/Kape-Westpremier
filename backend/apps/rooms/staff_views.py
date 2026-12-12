@@ -97,7 +97,7 @@ class RoomViewSet(
         try:
             mark_room_checked_out(room.pk, actor=request.user, request=request)
         except ValueError as exc:
-            raise ValidationError({"detail": str(exc)}) from exc
+            raise ValidationError({"detail": "Unable to check out this room."}) from exc
         room.refresh_from_db()
         return Response(RoomStaffSerializer(room).data)
 
@@ -116,7 +116,7 @@ class RoomViewSet(
                 request=request,
             )
         except ValueError as exc:
-            raise ValidationError({"detail": str(exc)}) from exc
+            raise ValidationError({"detail": "Unable to place room on hold."}) from exc
         room.refresh_from_db()
         return Response(RoomStaffSerializer(room).data)
 
