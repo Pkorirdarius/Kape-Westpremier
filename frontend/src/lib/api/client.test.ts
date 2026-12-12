@@ -85,4 +85,15 @@ describe('apiRequest', () => {
     expect(error.status).toBe(0);
     expect(error.code).toBe('network_error');
   });
+
+  it('rejects an HTML shell returned as a successful response', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(fakeResponse(200, '<html>SPA</html>', { 'content-type': 'text/html' })),
+    );
+
+    const error = (await apiRequest('/staff/auth/me/').catch((caught: unknown) => caught)) as ApiError;
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.code).toBe('invalid_response');
+  });
 });

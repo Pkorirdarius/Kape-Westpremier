@@ -252,9 +252,10 @@ async function reachStepTwo(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Choose a room' }));
   // Date validation loads lazily, so wait for the next step rather than for a
   // transient availability message that may not have rendered yet.
-  await user.click(
-    await screen.findByRole('button', { name: 'Add guest details' }),
-  );
+  const addGuestDetails = await screen.findByRole('button', {
+    name: 'Add guest details',
+  });
+  await user.click(addGuestDetails);
   await screen.findByLabelText('First name');
 }
 
