@@ -4,7 +4,12 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from './queryClient';
-import { useHotelSettings, useRooms, useRoomAvailability } from './hooks';
+import {
+  paymentRefetchInterval,
+  useHotelSettings,
+  useRooms,
+  useRoomAvailability,
+} from './hooks';
 
 function makeWrapper() {
   const client = createQueryClient();
@@ -32,6 +37,16 @@ afterEach(() => {
 });
 
 describe('query hooks', () => {
+  it('backoffs payment polling and stops on terminal or expired status', () => {
+    expect(paymentRefetchInterval(0, 'pending')).toBe(3000);
+    expect(paymentRefetchInterval(1, 'initiated')).toBe(5000);
+    expect(paymentRefetchInterval(2, 'new_unknown_status')).toBe(8000);
+    expect(paymentRefetchInterval(3, 'pending')).toBe(10000);
+    expect(paymentRefetchInterval(4, 'pending')).toBe(10000);
+    expect(paymentRefetchInterval(0, 'succeeded')).toBe(false);
+    expect(paymentRefetchInterval(0, 'cancelled')).toBe(false);
+    expect(paymentRefetchInterval(0, 'pending', Date.now() - 1)).toBe(false);
+  });
   it('loads hotel settings', async () => {
     vi.stubGlobal(
       'fetch',

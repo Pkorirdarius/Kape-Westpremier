@@ -2,6 +2,35 @@ from django.conf import settings
 from django.db import models
 
 
+class BookingAlertAck(models.Model):
+    """Records that a staff member saw a new-booking alert.
+
+    The alert itself is derived from `Booking.created_at` inside the configured
+    window; this row is the only extra state, so acknowledging never changes the
+    guest's booking and can be reviewed later.
+    """
+
+    booking = models.OneToOneField(
+        "bookings.Booking",
+        on_delete=models.CASCADE,
+        related_name="desk_alert_ack",
+    )
+    acknowledged_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="booking_alert_acks",
+    )
+    acknowledged_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-acknowledged_at",)
+
+    def __str__(self) -> str:
+        return f"ack {self.booking_id} by {self.acknowledged_by_id}"
+
+
 class DeskAction(models.Model):
     """Audit trail for front desk confirm/decline with a short undo window."""
 

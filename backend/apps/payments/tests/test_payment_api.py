@@ -6,10 +6,49 @@ import pytest
 
 from apps.bookings.models import Booking, BookingStatus
 from apps.bookings.state import transition_booking
-from apps.payments.models import Payment, PaymentWebhookEvent
+from apps.common.utils import hotel_today
+from apps.payments.models import Payment, PaymentWebhookEvent, Refund
 from apps.payments.services import complete_payment
 
 pytestmark = pytest.mark.django_db
+
+
+def test_gym_payment_phone_must_match_the_created_pass(api):
+    created = api.post(
+        "/api/v1/facilities/gym/day-passes/",
+        {
+            "date": (hotel_today() + timedelta(days=1)).isoformat(),
+            "full_name": "Amina Otieno",
+            "phone": "0712 345 678",
+            "email": "",
+            "payment_method": "mpesa",
+        },
+        format="json",
+    )
+    assert created.status_code == 201, created.content
+    day_pass = created.json()["day_pass"]
+
+    matching = api.post(
+        f"/api/v1/payments/gym/day-passes/{day_pass['reference']}/",
+        {
+            "method": "mpesa",
+            "phone": day_pass["phone"],
+            "idempotency_key": "gym-phone-match",
+        },
+        format="json",
+    )
+    assert matching.status_code == 201, matching.content
+
+    mismatching = api.post(
+        f"/api/v1/payments/gym/day-passes/{day_pass['reference']}/",
+        {
+            "method": "mpesa",
+            "phone": "254799999999",
+            "idempotency_key": "gym-phone-mismatch",
+        },
+        format="json",
+    )
+    assert mismatching.status_code == 404
 
 
 def _create_booking(api, payload):
@@ -27,6 +66,15 @@ def _initiate(api, reference, **body):
 
 
 def test_bank_transfer_extends_hold_beyond_stay_hold(api, booking_payload):
+    from apps.common.models import HotelSetting
+    hs = HotelSetting.load()
+    hs.bank_name = "Equity Bank Kenya"
+    hs.bank_account_name = "Test Account"
+    hs.bank_account_number = "0123456789"
+    hs.bank_branch = "Kapenguria"
+    hs.bank_instructions_en = "Use your booking reference as payment narration."
+    hs.bank_instructions_sw = "Tumia nambari ya uhifadhi kama maelezo ya malipo."
+    hs.save()
     reference = _create_booking(api, booking_payload)
     booking = Booking.objects.get(reference=reference)
     standard_hold = booking.hold_expires_at
@@ -252,7 +300,7 @@ def test_legacy_card_webhook_cannot_settle_a_payment(api, booking_payload):
     assert booking_status(reference) == BookingStatus.PENDING_PAYMENT
 
 
-def test_payment_received_after_booking_expired_is_flagged_for_review(
+def test_payment_received_after_booking_expired_reinstates_when_inventory_is_free(
     api, booking_payload
 ):
     reference = _create_booking(api, booking_payload)
@@ -270,11 +318,54 @@ def test_payment_received_after_booking_expired_is_flagged_for_review(
 
     assert response.status_code == 200, response.content
     booking.refresh_from_db()
-    assert booking.status == BookingStatus.EXPIRED
+    assert booking.status == BookingStatus.PENDING_CONFIRMATION
     payment = Payment.objects.get(reference=payment_reference)
     assert payment.status == Payment.Status.SUCCEEDED
+    assert payment.requires_review is False
+
+
+def test_payment_received_after_expiry_is_refunded_when_inventory_is_full(
+    api, booking_payload, single_room_type
+):
+    booking_payload = {
+        **booking_payload,
+        "quote": {
+            **booking_payload["quote"],
+            "room_type": single_room_type.slug,
+        },
+    }
+    reference = _create_booking(api, booking_payload)
+    initiated = _initiate(api, reference, method="card", email="amina@example.com")
+    payment_reference = initiated.json()["payment"]["reference"]
+
+    booking = Booking.objects.get(reference=reference)
+    transition_booking(booking, BookingStatus.EXPIRED, reason="Test expiry")
+
+    second_payload = {
+        **booking_payload,
+        "first_name": "Second",
+        "email": "second@example.com",
+        "phone": "254799999999",
+    }
+    second_reference = _create_booking(api, second_payload)
+    second = Booking.objects.get(reference=second_reference)
+    transition_booking(second, BookingStatus.PENDING_PAYMENT)
+    transition_booking(second, BookingStatus.PENDING_CONFIRMATION)
+
+    response = api.post(
+        f"/api/v1/payments/{payment_reference}/sandbox-complete/",
+        {"success": True},
+        format="json",
+    )
+
+    assert response.status_code == 200, response.content
+    booking.refresh_from_db()
+    payment = Payment.objects.get(reference=payment_reference)
+    assert booking.status == BookingStatus.EXPIRED
+    assert payment.status == Payment.Status.SUCCEEDED
     assert payment.requires_review is True
-    assert "no longer payable" in payment.review_reason
+    assert "inventory" in payment.review_reason
+    assert Refund.objects.filter(payment=payment).exists()
 
 
 def test_successful_payment_can_complete_a_still_held_booking(api, booking_payload):

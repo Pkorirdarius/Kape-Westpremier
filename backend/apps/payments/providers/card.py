@@ -4,6 +4,7 @@ from django.conf import settings
 
 from apps.payments.signatures import verify_hmac_signature
 
+from ..banking import bank_transfer_disabled_reason, get_bank_config
 from .base import BaseProvider, ProviderResult
 
 
@@ -71,18 +72,23 @@ class BankTransferProvider(BaseProvider):
     label = "Bank transfer"
 
     def initiate(self, *, payment, phone: str = "") -> ProviderResult:
+        reason = bank_transfer_disabled_reason()
+        if reason:
+            return ProviderResult(
+                ok=False,
+                status="failed",
+                failure_code="not_configured",
+                failure_message=reason,
+            )
         return ProviderResult(
             ok=True,
             status="pending",
             provider_reference=f"BANK-{payment.reference}",
-            message="Use the bank details below and send proof of payment.",
+            message="Use the bank details below and your booking reference as the payment narration.",
         )
 
     def instructions(self) -> dict:
-        return {
-            "bank_name": settings.BANK_NAME,
-            "account_name": settings.BANK_ACCOUNT_NAME,
-            "account_number": settings.BANK_ACCOUNT_NUMBER,
-            "branch": settings.BANK_BRANCH,
-            "swift": settings.BANK_SWIFT,
-        }
+        config = get_bank_config()
+        if not config.configured:
+            return {}
+        return config.as_dict()

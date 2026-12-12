@@ -96,6 +96,11 @@ export function BookingManagePage() {
   const paymentLabel = payment
     ? t(paymentStatusLabelKey(payment.status))
     : t('manage.noPayment');
+  const cancellationPolicyNotice = booking?.cancellation_policy
+    ? language === 'sw'
+      ? booking.cancellation_policy.summary_sw
+      : booking.cancellation_policy.summary_en
+    : '';
 
   const setValue = (key: keyof LookupForm, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -375,6 +380,7 @@ export function BookingManagePage() {
                       event_available
                     </span>
                     <span>
+                      {cancellationPolicyNotice ? `${cancellationPolicyNotice} ` : null}
                       {t(
                         canCancel
                           ? 'manage.cancelDeadline'

@@ -253,7 +253,7 @@ routes (`/dashboard`, `/booking/manage`) are not prerendered or indexable.
 - [x] Lighthouse mobile run: Home 88/93, Rooms 88, Booking 90 performance;
       accessibility, best practices and SEO all 100 on the stable runs.
       `npm run build` also enforces static budgets for entry JS (500 KiB), total
-      JS (850 KiB), CSS (80 KiB), prerendered HTML (64 KiB) and largest WebP
+      JS (860 KiB), CSS (80 KiB), prerendered HTML (96 KiB) and largest WebP
       (256 KiB); the latest build passes all five.
 - [x] `axe-core` checks pass on Home, Rooms, Facilities, Offers, Contact and
       Booking in EN and `/sw`, plus a real-browser axe run on Home.

@@ -17,6 +17,11 @@ front desk for West Premier Hotel.
   payments guards, build, worker, smoke test and rollback.
 - [`docs/SECURITY.md`](docs/SECURITY.md) — roles, guest data, payment security,
   headers, throttles and pre-launch checks.
+- [`docs/CI-SETUP.md`](docs/CI-SETUP.md) — required CI status checks and
+  click-by-click branch protection setup.
+- [`docs/UAT.md`](docs/UAT.md) — hotel staff acceptance scenarios and sign-off.
+- [`docs/LOAD-TESTING.md`](docs/LOAD-TESTING.md) — safe staging load and
+  payment-timeout smoke tests.
 
 ## Brand configuration
 

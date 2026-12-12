@@ -1,0 +1,13 @@
+Hello {{ booking.first_name }},
+
+Please complete your bank transfer for booking {{ booking.reference }}.
+Amount: KES {{ payment.amount|floatformat:0 }}
+Bank: {{ bank.bank_name }}
+Account name: {{ bank.account_name }}
+Account number: {{ bank.account_number }}
+Branch: {{ bank.branch }}
+Payment narration / reference: {{ booking.reference }}
+
+{{ bank.instructions_en }}
+
+We will confirm your booking after the front desk verifies the transfer.

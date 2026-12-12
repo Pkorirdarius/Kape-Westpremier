@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from apps.common.models import HotelSetting
 from apps.common.management.commands.seed_hotel import POLICY_PAGES
 from apps.content.models import PolicyPage
 
@@ -35,6 +36,27 @@ def test_public_policy_endpoint_returns_both_languages(api):
     assert body["body_en"].startswith("First paragraph.")
     assert body["version"] == "2026-11-draft"
     assert "needs_confirmation" not in body
+
+
+def test_cancellation_policy_page_uses_current_hotel_cutoff(api):
+    make_policy(
+        slug="cancellation",
+        title_en="Cancellation policy",
+        title_sw="Sera ya kughairi",
+        body_en="Stale policy body.",
+        body_sw="Sera ya zamani.",
+    )
+    settings = HotelSetting.load()
+    settings.cancellation_cutoff_hours = 36
+    settings.save(update_fields=("cancellation_cutoff_hours",))
+
+    response = api.get("/api/v1/content/policies/cancellation/")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert "36 hours before check-in" in body["body_en"]
+    assert "saa 36 kabla ya kuingia" in body["body_sw"]
+    assert "Stale policy body" not in body["body_en"]
 
 
 def test_pending_approval_policy_is_hidden_from_guests(api):

@@ -1,14 +1,20 @@
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
+from pathlib import Path
 
 from django.conf import settings
+from django.core.files.base import ContentFile
+from django.db.models import Count
+from django.http import FileResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -27,7 +33,7 @@ from apps.common.anti_spam import (
 from apps.common.utils import normalise_kenyan_phone
 from apps.facilities.models import GymDayPass
 from apps.payments.card import process_card_ipn, verify_card_payment
-from apps.payments.models import Payment
+from apps.payments.models import BankTransferProof, Payment
 from apps.payments.mpesa import (
     ACCEPTED,
     REJECTED,
@@ -35,8 +41,9 @@ from apps.payments.mpesa import (
     process_c2b_validation,
 )
 from apps.payments.providers.card import BankTransferProvider
-from apps.payments.providers.registry import ProviderDisabled, get_configured_provider
+from apps.payments.providers.registry import ProviderDisabled, get_configured_provider, is_enabled
 from apps.payments.serializers import (
+    BankProofUploadSerializer,
     CardPaymentStatusSerializer,
     CardVerificationRequestSerializer,
     PaymentInitiateResponseSerializer,
@@ -56,6 +63,7 @@ from apps.payments.services import (
     process_mpesa_callback,
 )
 from apps.payments.transitions import record_security_event
+from apps.payments.banking import MAX_PROOFS_PER_PAYMENT, validate_proof_upload
 
 
 def _booking_or_404(reference: str) -> Booking:
@@ -156,14 +164,15 @@ class PaymentMethodsView(APIView):
 
     @extend_schema(responses=PaymentMethodsResponseSerializer)
     def get(self, request):
+        bank = BankTransferProvider().instructions() if is_enabled(Payment.Provider.BANK_TRANSFER) else {}
         return Response(
             {
                 "methods": [
-                    {"code": "mpesa", "label": "M-Pesa", "enabled": True},
-                    {"code": "card", "label": "Card", "enabled": True},
-                    {"code": "bank_transfer", "label": "Bank transfer", "enabled": True},
+                    {"code": "mpesa", "label": "M-Pesa", "enabled": is_enabled(Payment.Provider.MPESA)},
+                    {"code": "card", "label": "Card", "enabled": is_enabled(Payment.Provider.CARD)},
+                    {"code": "bank_transfer", "label": "Bank transfer", "enabled": is_enabled(Payment.Provider.BANK_TRANSFER)},
                 ],
-                "bank": BankTransferProvider().instructions(),
+                "bank": bank,
                 "sandbox": _simulation_enabled(),
             }
         )
@@ -213,8 +222,7 @@ class BookingPaymentInitiateView(APIView):
         return Response(
             {
                 "payment": PaymentSerializer(payment).data,
-                "message": payment.failure_message
-                or payment_summary(payment)["instructions"].get("bank_name", ""),
+                "message": payment.failure_message or "",
                 "sandbox": _simulation_enabled(),
             },
             status=status.HTTP_201_CREATED,
@@ -231,6 +239,116 @@ class PaymentDetailView(APIView):
     def get(self, request, reference: str):
         payment = _payment_or_404(reference)
         return Response(PaymentSerializer(payment).data)
+
+
+@extend_schema(tags=["payments"], request=BankProofUploadSerializer)
+class BankProofUploadView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_scope = "payment"
+    parser_classes = [MultiPartParser, FormParser]
+
+    @extend_schema(request=BankProofUploadSerializer, responses={201: dict})
+    def post(self, request, public_id):
+        payment = Payment.objects.select_related("booking").filter(
+            public_id=public_id,
+            provider=Payment.Provider.BANK_TRANSFER,
+        ).first()
+        if payment is None:
+            raise NotFound("We could not find that payment.")
+        serializer = BankProofUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        booking = payment.booking
+        if not booking or not verify_contact(
+            booking,
+            email=str(data.get("email", "")).strip(),
+            phone=str(data.get("phone", "")).strip(),
+        ):
+            raise NotFound("We could not find that payment.")
+        if str(data["reference"]).strip().upper() != booking.reference.upper():
+            raise NotFound("We could not find that payment.")
+        if payment.status not in (Payment.Status.PENDING, Payment.Status.INITIATED):
+            raise ValidationError({"detail": "This payment can no longer receive proof uploads."})
+        if payment.bank_proofs.count() >= MAX_PROOFS_PER_PAYMENT:
+            raise ValidationError({"detail": "The maximum number of proof files has been reached."})
+
+        upload = data["file"]
+        ext, sanitized = validate_proof_upload(upload)
+        proof = BankTransferProof(
+            payment=payment,
+            original_name=getattr(upload, "name", "proof")[:255],
+            content_type=str(getattr(upload, "content_type", ""))[:100],
+            size_bytes=len(sanitized),
+            sha256=hashlib.sha256(sanitized).hexdigest(),
+            note=str(data.get("note", ""))[:255],
+        )
+        proof.file.save(f"proof{ext}", ContentFile(sanitized), save=False)
+        proof.save()
+
+        # Flag for staff review; upload never confirms money.
+        if not payment.requires_review:
+            payment.requires_review = True
+            payment.review_reason = "Payment proof uploaded; awaiting staff verification."
+            payment.save(update_fields=("requires_review", "review_reason", "updated_at"))
+
+        record_security_event(
+            kind="bank_proof_uploaded",
+            detail="Guest uploaded bank transfer proof.",
+            payment=payment,
+            metadata={"booking": booking.reference, "proof_id": proof.pk},
+        )
+        try:
+            from apps.payments.bank_transfer import notify_bank_transfer_proof_received
+
+            notify_bank_transfer_proof_received(payment)
+        except Exception:
+            pass
+
+        return Response(
+            {"status": "received", "message": "Proof uploaded. Our team will verify the payment."},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+@extend_schema(tags=["payments"])
+class BankProofDownloadView(APIView):
+    permission_classes = [AllowAny]  # checked manually
+
+    def get(self, request, proof_id: int):
+        user = request.user
+        if not (
+            getattr(user, "is_authenticated", False)
+            and user.is_active
+            and (
+                user.is_superuser
+                or user.capabilities.get("manage_bookings")
+                or user.capabilities.get("manage_finance")
+                or user.capabilities.get("view_guest_data")
+            )
+        ):
+            raise PermissionDenied("You do not have permission to view this file.")
+        proof = BankTransferProof.objects.select_related("payment").filter(pk=proof_id).first()
+        if proof is None:
+            raise NotFound("Not found.")
+        # For S3-compatible/object storage backends that support signed URLs.
+        storage = proof.file.storage
+        expires = int(getattr(settings, "BANK_PROOF_SIGNED_URL_SECONDS", 300))
+        if hasattr(storage, "url"):
+            try:
+                url = storage.url(proof.file.name, expire=expires)
+            except TypeError:
+                url = storage.url(proof.file.name)
+            except Exception:
+                url = ""
+            if url and url.startswith("http"):
+                from django.shortcuts import redirect
+                return redirect(url)
+        return FileResponse(
+            proof.file.open("rb"),
+            as_attachment=True,
+            filename=f"proof-{proof.payment.reference}{Path(proof.file.name).suffix.lower()}",
+        )
 
 
 @extend_schema(tags=["payments"])

@@ -1,8 +1,7 @@
-"""Hotel-confirmed contact and cancellation policy stay consistent.
+"""Hotel contact and generated cancellation policy stay consistent.
 
-The phone number and cancellation terms are hotel-supplied facts. They are
-seeded into the CMS and mirrored in the frontend config/i18n, so a drift between
-those sources would show guests the wrong number or the wrong refund rule.
+The phone number and refund rules are hotel-supplied facts. The configurable
+cancellation cutoff is generated from the same server policy for guest pages.
 """
 
 from __future__ import annotations
@@ -32,12 +31,17 @@ class HotelContactAndCancellationTests(SimpleTestCase):
         self.assertIn("phoneHref: 'tel:+254724724298'", hotelts)
         self.assertIn("whatsappNumber: '254724724298'", hotelts)
 
-    def test_seeded_policy_and_frontend_copy_include_the_refund_rules(self):
+    def test_guest_cancellation_copy_uses_the_generated_policy(self):
         seed = (ROOT / "backend/apps/common/management/commands/seed_hotel.py").read_text(
             encoding="utf-8"
         )
+        policy = (ROOT / "backend/apps/common/policies.py").read_text(encoding="utf-8")
+        policy_serializer = (
+            ROOT / "backend/apps/content/serializers.py"
+        ).read_text(encoding="utf-8")
         translations = (ROOT / "frontend/src/i18n.ts").read_text(encoding="utf-8")
-        for source in (seed, translations):
-            self.assertIn("24 hours", source)
-            self.assertIn("50%", source)
-            self.assertIn("No-show", source)
+        self.assertIn("cancellation_policy(cutoff", seed)
+        self.assertIn("cancellation_policy(cutoff_hours", policy)
+        self.assertIn('instance.slug == "cancellation"', policy_serializer)
+        self.assertIn("'booking.cancellationTerms'", translations)
+        self.assertNotIn("Free cancellation up to 24 hours before arrival", translations)

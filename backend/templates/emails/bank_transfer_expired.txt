@@ -1,0 +1,4 @@
+Hello {{ booking.first_name }},
+
+The payment window for booking {{ booking.reference }} expired and the room hold was released.
+If you still need the room, please make a new booking.

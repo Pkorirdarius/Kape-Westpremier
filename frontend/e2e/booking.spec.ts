@@ -47,3 +47,16 @@ test('(a) searches availability, quotes, reserves and confirms a booking', async
   await completeSandboxPayment(page);
   await expect(page.getByRole('link', { name: 'Manage this booking' })).toBeVisible();
 });
+
+test('(b) shows a failed mocked M-Pesa result without confirming the booking', async ({
+  page,
+}) => {
+  await installApiMocks(page);
+  await reachPaymentStep(page);
+  await submitPayment(page, 'mpesa');
+  await page.getByRole('button', { name: 'Simulate failed payment' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Payment did not go through' })).toBeVisible();
+  await expect(page.getByText('Payment received')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try payment again' })).toBeVisible();
+});

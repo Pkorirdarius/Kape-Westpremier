@@ -86,6 +86,25 @@ def _public_context():
     }
 
 
+def send_templated_email(*, subject: str, to: list[str], template_txt: str, template_html: str | None = None, context: dict | None = None) -> None:
+    context = {**_public_context(), **(context or {})}
+    text_body = render_to_string(template_txt, context)
+    html_body = render_to_string(template_html, context) if template_html else None
+    for recipient in to:
+        if not recipient:
+            continue
+        message = EmailMultiAlternatives(
+            subject=subject,
+            body=text_body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[recipient],
+        )
+        if html_body:
+            message.attach_alternative(html_body, "text/html")
+        message.send(fail_silently=False)
+        _log("email", "generic", recipient, subject, True, "", None)
+
+
 def guest_language(value: str | None) -> str:
     """Return a supported guest language, falling back to English."""
 
@@ -227,6 +246,41 @@ def notify_booking_cancelled(booking) -> None:
                 "booking_cancelled_en" if language == "en" else "booking_cancelled_sw"
             ),
             context=context,
+            entity=booking,
+        )
+
+
+def notify_booking_declined(booking) -> None:
+    language = guest_language(booking.language)
+    context = {**_public_context(), "booking": booking, "language": language}
+    if booking.email:
+        send_email(
+            kind="booking_declined",
+            subject=(
+                f"Booking declined · {booking.reference}"
+                if language == "en"
+                else f"Nafasi imekataliwa · {booking.reference}"
+            ),
+            recipient=booking.email,
+            template=(
+                "booking_declined_en" if language == "en" else "booking_declined_sw"
+            ),
+            context=context,
+            entity=booking,
+        )
+    if booking.phone:
+        hotel_name = hotel_display_name()
+        message = (
+            f"{hotel_name}: booking {booking.reference} was declined. "
+            "Please contact the front desk for help."
+            if language == "en"
+            else f"{hotel_name}: nafasi {booking.reference} imekataliwa. "
+            "Piga mapokezi kwa msaada."
+        )
+        send_sms(
+            kind="booking_declined",
+            recipient=booking.phone,
+            message=message,
             entity=booking,
         )
 
@@ -442,7 +496,7 @@ def notify_escalation(item, *, label: str, detail: str) -> None:
     )
     send_sms(
         kind="frontdesk_escalation",
-        recipient=settings.MANAGER_EMAIL,
+        recipient=settings.MANAGER_PHONE,
         message=(
             f"{hotel_display_name()} front desk overdue: {label} "
             f"{getattr(item, 'reference', '')}"

@@ -36,15 +36,55 @@ function escapeJson(value) {
     .replace(/\u2029/g, '\\u2029');
 }
 
+const NAMED_ENTITIES = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
+
+/**
+ * Decode HTML entities in a single pass. A single pass means `&amp;lt;`
+ * becomes the literal text `&lt;`, never `<`, so decoding cannot reconstruct
+ * markup that the tag stripper already removed.
+ */
 function decodeEntities(value) {
-  return value
-    .replace(/&#x([0-9a-f]+);/gi, (_match, hex) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_match, decimal) => String.fromCodePoint(Number(decimal)))
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;|&#39;/g, "'");
+  return value.replace(
+    /&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi,
+    (match, entity) => {
+      const key = entity.toLowerCase();
+      if (key in NAMED_ENTITIES) return NAMED_ENTITIES[key];
+      const codePoint = key.startsWith('#x')
+        ? Number.parseInt(key.slice(2), 16)
+        : Number.parseInt(key.slice(1), 10);
+      return Number.isFinite(codePoint) && codePoint > 0 && codePoint <= 0x10ffff
+        ? String.fromCodePoint(codePoint)
+        : match;
+    },
+  );
+}
+
+/**
+ * Convert rendered markup to plain text for the H1 metadata check. Tags are
+ * stripped before decoding and any remaining angle brackets are dropped, so
+ * the result can never contain markup.
+ */
+function stripTagsSafely(value) {
+  let previous;
+  let current = value;
+  do {
+    previous = current;
+    current = current.replace(/<[^>]*>/g, '');
+  } while (current !== previous);
+  return current;
+}
+
+function htmlToText(markup) {
+  return decodeEntities(stripTagsSafely(markup))
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function extractH1(markup, label) {
@@ -52,7 +92,7 @@ function extractH1(markup, label) {
   if (matches.length !== 1) {
     throw new Error(`${label}: expected exactly one <h1>, found ${matches.length}`);
   }
-  const text = decodeEntities(matches[0][1].replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim();
+  const text = htmlToText(matches[0][1]);
   if (!text) {
     throw new Error(`${label}: the rendered <h1> is empty`);
   }

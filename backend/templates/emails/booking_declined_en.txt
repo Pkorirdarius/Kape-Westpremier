@@ -1,0 +1,7 @@
+Hello {{ booking.guest_name }},
+
+Your booking {{ booking.reference }} was declined.
+
+Please contact the front desk for help or to discuss another date.
+
+{{ hotel.name }}

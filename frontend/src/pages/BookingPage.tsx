@@ -4,8 +4,11 @@ import { Link } from '../components/LocalizedLink';
 import { HoneypotField } from '../components/HoneypotField';
 import { usePageMeta } from '../components/Page';
 import { useToast } from '../components/ToastProvider';
+import { AmenityIcon } from '../components/icons/AmenityIcon';
 import { HOTEL, addressText, whatsappHref } from '../config/hotel';
+import { SHOW_TAX_INCLUDED_LABEL } from '../config/prices';
 import { useI18n } from '../i18n-context';
+import { uploadBankProof } from '../lib/api/endpoints';
 import type { Booking, Payment, PaymentInitiateResponse, Quote } from '../lib/api/types';
 import { useFormGuard } from '../lib/forms/useFormGuard';
 import { errorMessage, fieldErrors } from '../lib/query/errors';
@@ -104,6 +107,40 @@ const BANK_FIELDS: Array<[string, string]> = [
   ['swift', 'payment.swift'],
 ];
 
+/** Add copy buttons to these bank fields on the guest screens. */
+const COPYABLE_BANK_FIELDS = new Set(['account_number', 'account_name', 'swift']);
+
+const METHOD_UI: Record<
+  PaymentMethod,
+  { icon: string; label: string; note: string; iconClass: string }
+> = {
+  mpesa: {
+    icon: 'smartphone',
+    label: 'payment.mpesa',
+    note: 'Safaricom',
+    iconClass: 'text-[#1FA855]',
+  },
+  card: {
+    icon: 'credit_card',
+    label: 'payment.card',
+    note: 'Visa · Mastercard',
+    iconClass: 'text-forest',
+  },
+  bank: {
+    icon: 'account_balance',
+    label: 'payment.bank',
+    note: 'payment.lpo',
+    iconClass: 'text-forest',
+  },
+};
+
+const M_PESA_FAILURE_KEYS: Record<string, string> = {
+  '1': 'payment.failure.insufficientFunds',
+  '1032': 'payment.failure.cancelledOnPhone',
+  '1037': 'payment.failure.timeout',
+  '2001': 'payment.failure.wrongPin',
+};
+
 const COUNTRIES = [
   'Kenya',
   'Uganda',
@@ -150,6 +187,18 @@ function redirectToHostedCheckout(url: string): void {
 
 function errorClass(hasError: boolean): string {
   return hasError ? '!border-red-400' : '';
+}
+
+/**
+ * RFC 5545 text escaping. Line breaks are flattened so a booking reference or
+ * venue address cannot inject extra calendar properties.
+ */
+function escapeIcsText(value: string): string {
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/\r\n|\r|\n/g, '\\n')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,');
 }
 
 function FieldError({ message }: { message?: string }) {
@@ -245,6 +294,11 @@ export function BookingPage() {
   const [paymentSandbox, setPaymentSandbox] = useState(false);
   const [flowError, setFlowError] = useState('');
   const [sandboxBusy, setSandboxBusy] = useState(false);
+  const [copiedField, setCopiedField] = useState('');
+  const [copyError, setCopyError] = useState('');
+  const [proofBusy, setProofBusy] = useState(false);
+  const [proofMessage, setProofMessage] = useState('');
+  const [proofError, setProofError] = useState('');
 
   const clientRequestId = useRef(newRequestId());
   const paymentAttempt = useRef(0);
@@ -256,6 +310,30 @@ export function BookingPage() {
   const initiatePaymentMutation = useInitiateBookingPaymentMutation();
   const sandboxMutation = useCompleteSandboxPaymentMutation();
   const paymentMethodsQuery = usePaymentMethods(step >= 4);
+  const configuredMethods = paymentMethodsQuery.data?.methods;
+  const enabledMethods = useMemo(() => {
+    const codes = (configuredMethods ?? [])
+      .filter((method) => method.enabled)
+      .map((method) => (method.code === 'bank_transfer' ? 'bank' : method.code))
+      .filter((code): code is PaymentMethod => code in METHOD_UI);
+    return codes;
+  }, [configuredMethods]);
+  const enabledMethodKey = enabledMethods.join('|');
+
+  useEffect(() => {
+    if (!configuredMethods || enabledMethods.length === 0) return;
+    if (enabledMethods.includes(form.payment)) return;
+    const next = enabledMethods[0];
+    queueMicrotask(() => {
+      setForm((current) => ({
+        ...current,
+        payment: next,
+        mpesaPhone:
+          next === 'mpesa' && !current.mpesaPhone ? current.phone : current.mpesaPhone,
+      }));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configuredMethods, enabledMethodKey]);
 
   const quoteKey = quoteKeyFor({
     room: form.roomId,
@@ -271,7 +349,10 @@ export function BookingPage() {
     { enabled: step === 2 },
   );
   const availabilityByRoom = useMemo(() => {
-    const rows = new Map<string, { available_rooms: number; fits_guests: boolean }>();
+    const rows = new Map<
+      string,
+      { available_rooms: number; fits_guests: boolean; from_price: number | null }
+    >();
     for (const row of availabilityQuery.data ?? []) {
       rows.set(row.room_type, row);
     }
@@ -299,6 +380,7 @@ export function BookingPage() {
       isPaymentPending(paymentState?.status) &&
       !paymentStateSettled &&
       !holdExpired,
+    holdExpiresAt,
   );
   // Prefer the polled record while it matches the payment we initiated, so the
   // UI updates without copying query data into state inside an effect. A local
@@ -326,26 +408,76 @@ export function BookingPage() {
   const meal =
     visibleMealPlans.find((item) => item.id === form.mealId) ?? visibleMealPlans[1];
   const nights = Math.max(0, nightsBetween(form.checkin, form.checkout));
-  const roomTotal = activeQuote?.accommodation_total ?? room.price * nights;
-  const mealTotal =
-    activeQuote?.meal_total ??
-    (meal.supplement + meal.extraPerson * Math.max(0, form.guests - 1)) * nights;
-  const discountTotal = activeQuote?.discount_total ?? 0;
-  const taxTotal = activeQuote?.tax_total ?? 0;
-  const taxIncluded = activeQuote?.tax_included ?? true;
-  const total = activeQuote?.total ?? roomTotal + mealTotal;
-  const cutoffHours = activeQuote?.cancellation_cutoff_hours ?? 24;
+  // The server is the only source of prices. These lines and the total are
+  // rendered exactly as returned by the quote/booking API; the browser never
+  // multiplies a rate by nights or guests.
+  const quoteLines = booking?.breakdown_lines ?? activeQuote?.breakdown_lines ?? [];
+  const total = booking?.total ?? activeQuote?.total ?? null;
+  const hasTotal = total !== null;
+  const taxIncluded = activeQuote?.tax_included ?? booking?.tax_included ?? false;
+  const cancellationPolicy =
+    activeQuote?.cancellation_policy ??
+    booking?.cancellation_policy ??
+    settingsQuery.data?.cancellation_policy;
+  const cancellationNotice = cancellationPolicy
+    ? language === 'sw'
+      ? cancellationPolicy.summary_sw
+      : cancellationPolicy.summary_en
+    : '';
   const reference = booking?.reference ?? '';
   const nightLabel = nights === 1 ? t('common.night') : t('common.nights');
   const money = (amount: number) => `KES ${formatMoney(amount)}`;
+  const moneyOrDash = (amount: number | null | undefined) =>
+    amount == null ? '—' : money(amount);
+  const lineLabel = (line: Quote['breakdown_lines'][number]) =>
+    language === 'sw' ? line.description_sw : line.description_en;
+  const lineDetail = (line: Quote['breakdown_lines'][number]) =>
+    language === 'sw' ? line.detail_sw : line.detail_en;
 
   const bankSource = (payment?.instructions ??
     paymentMethodsQuery.data?.bank ??
     {}) as Record<string, unknown>;
   const bankRows = BANK_FIELDS.map(([key, labelKey]) => ({
+    key,
     label: t(labelKey),
     value: String(bankSource[key] ?? '').trim(),
+    copyable: COPYABLE_BANK_FIELDS.has(key),
   })).filter((row) => row.value);
+
+  const copyBankValue = async (key: string, value: string) => {
+    setCopyError('');
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        throw new Error('Clipboard unavailable');
+      }
+      setCopiedField(key);
+      window.setTimeout(() => setCopiedField(''), 2_000);
+    } catch {
+      setCopyError(t('payment.copyError'));
+    }
+  };
+
+  const uploadProof = async (file: File | null) => {
+    if (!file || !payment?.public_id) return;
+    setProofBusy(true);
+    setProofError('');
+    setProofMessage('');
+    try {
+      const result = await uploadBankProof(payment.public_id, file, {
+        reference: booking?.reference ?? reference,
+        email: (booking?.email ?? form.email).trim(),
+        phone: (booking?.phone ?? form.phone).trim(),
+        note: '',
+      });
+      setProofMessage(result.message || t('payment.proofUploaded'));
+    } catch (error) {
+      setProofError(errorMessage(error, t('payment.proofError')));
+    } finally {
+      setProofBusy(false);
+    }
+  };
 
   const resetCreatedBooking = () => {
     if (!booking) {
@@ -658,13 +790,15 @@ export function BookingPage() {
       'VERSION:2.0',
       `PRODID:-//${HOTEL.name}//Booking//EN`,
       'BEGIN:VEVENT',
-      `UID:${reference}@${HOTEL.domain}`,
+      `UID:${escapeIcsText(reference)}@${HOTEL.domain}`,
       `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`,
       `DTSTART;VALUE=DATE:${start}`,
       `DTEND;VALUE=DATE:${end}`,
-      `SUMMARY:${HOTEL.name} stay`,
-      `LOCATION:${addressText().replace(/,/g, '\\,')}`,
-      `DESCRIPTION:Booking reference ${reference}. Front desk ${HOTEL.contact.phoneDisplay}.`,
+      `SUMMARY:${escapeIcsText(`${HOTEL.name} stay`)}`,
+      `LOCATION:${escapeIcsText(addressText())}`,
+      `DESCRIPTION:${escapeIcsText(
+        `Booking reference ${reference}. Front desk ${HOTEL.contact.phoneDisplay}.`,
+      )}`,
       'END:VEVENT',
       'END:VCALENDAR',
     ].join('\r\n');
@@ -759,7 +893,7 @@ export function BookingPage() {
                 <span className="material-symbols-outlined text-[14px] text-gold-deep" aria-hidden="true">
                   event_available
                 </span>
-                <span>{t('booking.freeCancelShort')}</span>
+                <span>{t('booking.cancellationTerms')}</span>
               </span>
             </div>
           </div>
@@ -918,20 +1052,19 @@ export function BookingPage() {
                     </div>
                   </div>
 
-                  <div className="mt-5 flex items-start gap-3 rounded-2xl bg-forest-50 p-4">
-                    <span className="material-symbols-outlined text-[20px] text-forest" aria-hidden="true">
-                      event_available
-                    </span>
-                    <div>
-                      <p className="text-[13px] font-bold text-forest">{t('common.freeCancellation')}</p>
-                      <p className="mt-1 text-[12px] leading-relaxed text-muted">
-                        {t('summary.freeCancel')}
-                      </p>
-                      <p className="mt-1 text-[11px] leading-relaxed text-muted">
-                        {t('summary.cancellationTerms')}
-                      </p>
+                  {cancellationNotice ? (
+                    <div className="mt-5 flex items-start gap-3 rounded-2xl bg-forest-50 p-4">
+                      <span className="material-symbols-outlined text-[20px] text-forest" aria-hidden="true">
+                        event_available
+                      </span>
+                      <div>
+                        <p className="text-[13px] font-bold text-forest">{t('common.freeCancellation')}</p>
+                        <p className="mt-1 text-[12px] leading-relaxed text-muted">
+                          {cancellationNotice}
+                        </p>
+                      </div>
                     </div>
-                  </div>
+                  ) : null}
 
                   <div className="mt-7 flex items-center justify-between gap-3">
                     <p className="hidden text-[12px] text-muted sm:block">
@@ -996,7 +1129,9 @@ export function BookingPage() {
                               <div className="flex flex-wrap items-start justify-between gap-1">
                                 <p className="text-[14px] font-bold text-forest">{t(item.nameKey)}</p>
                                 <p className="text-[13px] font-bold text-forest">
-                                  KES {formatMoney(item.fromPrice)}
+                                  {availability?.from_price == null
+                                    ? t('common.rateUnavailable')
+                                    : `KES ${formatMoney(availability.from_price)}`}
                                 </p>
                               </div>
                               <p className="mt-1 text-[11px] text-muted">
@@ -1061,25 +1196,6 @@ export function BookingPage() {
                                 <p className="text-[13px] font-bold text-forest">{t(plan.labelKey)}</p>
                                 <p className="mt-0.5 text-[11px] text-muted">{t(plan.noteKey)}</p>
                               </div>
-                              {plan.supplement === 0 ? (
-                                <p className="shrink-0 text-[12px] font-bold text-muted">
-                                  {t('meal.included')}
-                                </p>
-                              ) : (
-                                <p className="shrink-0 text-right text-[12px] font-bold text-forest">
-                                  + KES {formatMoney(plan.supplement)}
-                                  <span className="block text-[9px] font-semibold text-muted">
-                                    {t('meal.perRoomNight')}
-                                  </span>
-                                  {plan.extraPerson > 0 ? (
-                                    <span className="block text-[9px] font-semibold text-muted">
-                                      {t('meal.extraGuest', {
-                                        amount: formatMoney(plan.extraPerson),
-                                      })}
-                                    </span>
-                                  ) : null}
-                                </p>
-                              )}
                             </div>
                           </label>
                         );
@@ -1274,41 +1390,54 @@ export function BookingPage() {
 
                   <fieldset className="mt-6">
                     <legend className="sr-only">{t('payment.method')}</legend>
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      {[
-                        { value: 'mpesa' as const, icon: 'smartphone', label: 'payment.mpesa', note: 'Safaricom', noteKey: null, iconClass: 'text-[#1FA855]' },
-                        { value: 'card' as const, icon: 'credit_card', label: 'payment.card', note: 'Visa · Mastercard', noteKey: null, iconClass: 'text-forest' },
-                        { value: 'bank' as const, icon: 'account_balance', label: 'payment.bank', note: null, noteKey: 'payment.lpo', iconClass: 'text-forest' },
-                      ].map((method) => (
-                        <label key={method.value} className="cursor-pointer">
-                          <input
-                            type="radio"
-                            name="payment"
-                            value={method.value}
-                            className="peer sr-only"
-                            checked={form.payment === method.value}
-                            onChange={() => {
-                              setValue('payment', method.value);
-                              if (method.value === 'mpesa' && !form.mpesaPhone) {
-                                setValue('mpesaPhone', form.phone);
-                              }
-                            }}
-                          />
-                          <div className="rounded-2xl border border-line p-4 transition peer-checked:border-forest peer-checked:bg-forest-50 peer-checked:ring-1 peer-checked:ring-forest/25">
-                            <span
-                              className={`material-symbols-outlined text-[24px] ${method.iconClass}`}
-                              aria-hidden="true"
-                            >
-                              {method.icon}
-                            </span>
-                            <p className="mt-2 text-[13px] font-bold text-forest">{t(method.label)}</p>
-                            <p className="mt-0.5 text-[10px] text-muted">
-                              {method.noteKey ? t(method.noteKey) : method.note}
-                            </p>
-                          </div>
-                        </label>
-                      ))}
-                    </div>
+                    {paymentMethodsQuery.isLoading ? (
+                      <p className="rounded-xl bg-sand/60 px-4 py-3 text-[12px] text-muted">
+                        {t('payment.methodsLoading')}
+                      </p>
+                    ) : enabledMethods.length === 0 ? (
+                      <p className="rounded-xl bg-red-50 px-4 py-3 text-[12px] font-medium text-red-700">
+                        {t('payment.methodsUnavailable')}
+                      </p>
+                    ) : (
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        {enabledMethods.map((value) => {
+                          const method = METHOD_UI[value];
+                          return (
+                            <label key={value} className="cursor-pointer">
+                              <input
+                                type="radio"
+                                name="payment"
+                                value={value}
+                                className="peer sr-only"
+                                checked={form.payment === value}
+                                onChange={() => {
+                                  setValue('payment', value);
+                                  if (value === 'mpesa' && !form.mpesaPhone) {
+                                    setValue('mpesaPhone', form.phone);
+                                  }
+                                }}
+                              />
+                              <div className="rounded-2xl border border-line p-4 transition peer-checked:border-forest peer-checked:bg-forest-50 peer-checked:ring-1 peer-checked:ring-forest/25">
+                                <span
+                                  className={`material-symbols-outlined text-[24px] ${method.iconClass}`}
+                                  aria-hidden="true"
+                                >
+                                  {method.icon}
+                                </span>
+                                <p className="mt-2 text-[13px] font-bold text-forest">
+                                  {t(method.label)}
+                                </p>
+                                <p className="mt-0.5 text-[10px] text-muted">
+                                  {method.note.startsWith('payment.')
+                                    ? t(method.note)
+                                    : method.note}
+                                </p>
+                              </div>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
                   </fieldset>
 
                   {form.payment === 'mpesa' ? (
@@ -1371,9 +1500,22 @@ export function BookingPage() {
                         {bankRows.length > 0 ? (
                           <dl className="mt-4 grid gap-2 rounded-xl bg-sand/60 p-4 text-[12px]">
                             {bankRows.map((row) => (
-                              <div key={row.label} className="flex justify-between gap-3">
+                              <div key={row.key} className="flex items-center justify-between gap-3">
                                 <dt className="text-muted">{row.label}</dt>
-                                <dd className="font-semibold text-forest">{row.value}</dd>
+                                <dd className="flex items-center gap-2 font-semibold text-forest">
+                                  <span className="break-all">{row.value}</span>
+                                  {row.copyable ? (
+                                    <button
+                                      type="button"
+                                      className="btn-ghost btn-sm min-h-[28px] px-2 text-[10px]"
+                                      onClick={() => void copyBankValue(row.key, row.value)}
+                                    >
+                                      {copiedField === row.key
+                                        ? t('payment.copied')
+                                        : t('payment.copy')}
+                                    </button>
+                                  ) : null}
+                                </dd>
                               </div>
                             ))}
                           </dl>
@@ -1382,6 +1524,11 @@ export function BookingPage() {
                             {t('payment.bankDetailsSoon')}
                           </p>
                         )}
+                        {copyError ? (
+                          <p role="alert" className="mt-2 text-[11px] font-medium text-red-700">
+                            {copyError}
+                          </p>
+                        ) : null}
                         <p className="mt-3 text-[11px] leading-relaxed text-muted">
                           {t('payment.bankNote')}
                         </p>
@@ -1408,7 +1555,9 @@ export function BookingPage() {
                           ? t('common.sending')
                           : form.payment === 'bank'
                             ? t('payment.reserveBank')
-                            : `${t('payment.payNow')} · ${money(total)}`}
+                            : total !== null
+                              ? `${t('payment.payNow')} · ${money(total)}`
+                              : t('payment.payNow')}
                       </span>
                       <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                         lock
@@ -1511,7 +1660,7 @@ export function BookingPage() {
                             {t('payment.amountDue')}
                           </p>
                           <p className="mt-1 text-xl font-bold text-forest">
-                            {money(confirmedTotal)}
+                            {moneyOrDash(confirmedTotal)}
                           </p>
                         </div>
                         <span className="inline-flex items-center gap-2 rounded-full bg-gold-pale px-3 py-1.5 text-[11px] font-semibold text-gold-deep">
@@ -1545,15 +1694,69 @@ export function BookingPage() {
                         <>
                           <dl className="mt-4 grid gap-2 rounded-xl bg-sand/60 p-4 text-[12px]">
                             {bankRows.map((row) => (
-                              <div key={row.label} className="flex justify-between gap-3">
+                              <div key={row.key} className="flex items-center justify-between gap-3">
                                 <dt className="text-muted">{row.label}</dt>
-                                <dd className="font-semibold text-forest">{row.value}</dd>
+                                <dd className="flex items-center gap-2 font-semibold text-forest">
+                                  <span className="break-all">{row.value}</span>
+                                  {row.copyable ? (
+                                    <button
+                                      type="button"
+                                      className="btn-ghost btn-sm min-h-[28px] px-2 text-[10px]"
+                                      onClick={() => void copyBankValue(row.key, row.value)}
+                                    >
+                                      {copiedField === row.key
+                                        ? t('payment.copied')
+                                        : t('payment.copy')}
+                                    </button>
+                                  ) : null}
+                                </dd>
                               </div>
                             ))}
                           </dl>
+                          {copyError ? (
+                            <p role="alert" className="mt-2 text-[11px] font-medium text-red-700">
+                              {copyError}
+                            </p>
+                          ) : null}
                           <p className="mt-3 text-[11px] leading-relaxed text-muted">
                             {t('payment.bankPending')}
                           </p>
+                          {payment?.public_id ? (
+                            <div className="mt-4 rounded-xl border border-dashed border-line p-3">
+                              <label className="field-label" htmlFor="bank-proof">
+                                {t('payment.proofTitle')}
+                              </label>
+                              <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                                {t('payment.proofRules')}
+                              </p>
+                              <input
+                                id="bank-proof"
+                                type="file"
+                                accept="application/pdf,image/jpeg,image/png"
+                                disabled={proofBusy}
+                                className="mt-2 block w-full text-[11px] text-muted file:mr-3 file:rounded-full file:border-0 file:bg-forest file:px-3 file:py-1.5 file:text-[11px] file:font-semibold file:text-white"
+                                onChange={(event) => {
+                                  void uploadProof(event.target.files?.[0] ?? null);
+                                  event.target.value = '';
+                                }}
+                              />
+                              {proofBusy ? (
+                                <p className="mt-2 text-[11px] font-medium text-gold-deep">
+                                  {t('payment.proofUploading')}
+                                </p>
+                              ) : null}
+                              {proofMessage ? (
+                                <p role="status" className="mt-2 text-[11px] font-medium text-forest">
+                                  {proofMessage}
+                                </p>
+                              ) : null}
+                              {proofError ? (
+                                <p role="alert" className="mt-2 text-[11px] font-medium text-red-700">
+                                  {proofError}
+                                </p>
+                              ) : null}
+                            </div>
+                          ) : null}
                         </>
                       ) : null}
                     </div>
@@ -1563,10 +1766,12 @@ export function BookingPage() {
                     <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 sm:p-5">
                       <p className="text-[13px] font-bold text-red-700">{t('payment.failedTitle')}</p>
                       <p className="mt-1 text-[12px] leading-relaxed text-red-700/80">
-                        {payment?.failure_message || t('payment.failedText')}
+                        {payment?.failure_code && M_PESA_FAILURE_KEYS[payment.failure_code]
+                          ? t(M_PESA_FAILURE_KEYS[payment.failure_code])
+                          : payment?.failure_message || t('payment.failedText')}
                       </p>
                       <p className="mt-3 text-[12px] font-semibold text-forest">
-                        {t('payment.amountDue')}: {money(confirmedTotal)}
+                        {t('payment.amountDue')}: {moneyOrDash(confirmedTotal)}
                       </p>
                     </div>
                   ) : null}
@@ -1663,7 +1868,7 @@ export function BookingPage() {
                         label: 'booking.guests',
                         value: `${confirmedGuests} ${t('common.guests').toLowerCase()} · ${confirmedNights} ${nightLabel}`,
                       },
-                      { label: 'summary.total', value: money(confirmedTotal) },
+                      { label: 'summary.total', value: moneyOrDash(confirmedTotal) },
                     ].map((item) => (
                       <div key={item.label}>
                         <dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">
@@ -1683,6 +1888,16 @@ export function BookingPage() {
                           </span>
                           <span>{t('confirmation.addCalendar')}</span>
                         </button>
+                        <button
+                          type="button"
+                          className="btn-outline"
+                          onClick={() => window.print()}
+                        >
+                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                            print
+                          </span>
+                          <span>{t('confirmation.print')}</span>
+                        </button>
                         <Link to="/" className="btn-outline">
                           {t('confirmation.backHome')}
                         </Link>
@@ -1696,6 +1911,14 @@ export function BookingPage() {
                         </a>
                       </div>
                       <p className="mt-5 text-[12px] text-muted">{t('confirmation.change')}</p>
+                      <div className="mt-4 rounded-2xl border border-line bg-white p-4 text-[12px] text-muted">
+                        <p className="font-semibold text-forest">{t('confirmation.receiptTitle')}</p>
+                        <p className="mt-1">
+                          {t('confirmation.paymentStatus')}: {paymentBadge.label} ·{' '}
+                          {payment?.reference ?? '—'}
+                        </p>
+                        <p className="mt-1">{t('confirmation.invoicePending')}</p>
+                      </div>
                     </>
                   ) : null}
                 </section>
@@ -1709,9 +1932,7 @@ export function BookingPage() {
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="font-serif text-xl">{t('summary.title')}</h2>
                   <span className="pill bg-white/10 text-gold-soft ring-1 ring-white/15">
-                    <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
-                      event_available
-                    </span>
+                    <AmenityIcon name="free_cancellation" size={13} />
                     <span>{t('common.freeCancellation')}</span>
                   </span>
                 </div>
@@ -1723,6 +1944,16 @@ export function BookingPage() {
                   <p className="mt-1 text-[12px] text-white/65">
                     {form.guests} {t('common.guests').toLowerCase()} · {nights} {nightLabel}
                   </p>
+                  {settingsQuery.data?.checkin_time ? (
+                    <p className="mt-2 text-[11px] text-white/75">
+                      {t('booking.checkinTime')}: {settingsQuery.data.checkin_time}
+                    </p>
+                  ) : null}
+                  {settingsQuery.data?.checkout_time ? (
+                    <p className="mt-1 text-[11px] text-white/75">
+                      {t('booking.checkoutTime')}: {settingsQuery.data.checkout_time}
+                    </p>
+                  ) : null}
                   {step < 5 ? (
                     <button
                       type="button"
@@ -1738,38 +1969,62 @@ export function BookingPage() {
                 </div>
               </div>
               <div className="p-5">
+                {quoteLines.length === 0 ? (
+                  <p className="mb-3 text-[12px] leading-relaxed text-muted">
+                    {t('summary.priceOnContinue')}
+                  </p>
+                ) : null}
                 <dl className="space-y-2.5 text-[13px]">
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted">{t('summary.roomTotal')}</dt>
-                    <dd className="font-semibold text-forest">{money(roomTotal)}</dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted">{t('summary.mealTotal')}</dt>
-                    <dd className="font-semibold text-forest">
-                      {mealTotal === 0 ? t('meal.included') : money(mealTotal)}
-                    </dd>
-                  </div>
-                  {discountTotal > 0 ? (
+                  {quoteLines.map((line) => (
+                    <div
+                      key={line.code}
+                      className="flex items-start justify-between gap-3"
+                    >
+                      <dt className="text-muted">
+                        <span className="block">{lineLabel(line)}</span>
+                        <span className="mt-0.5 block text-[11px] text-muted/80">
+                          {lineDetail(line)}
+                        </span>
+                      </dt>
+                      <dd className="shrink-0 font-semibold text-forest">
+                        {line.is_deduction
+                          ? `− ${money(line.amount)}`
+                          : money(line.amount)}
+                      </dd>
+                    </div>
+                  ))}
+                  {SHOW_TAX_INCLUDED_LABEL && taxIncluded ? (
                     <div className="flex items-center justify-between gap-3">
-                      <dt className="text-muted">{t('summary.discount')}</dt>
-                      <dd className="font-semibold text-forest">− {money(discountTotal)}</dd>
+                      <dt className="text-muted">{t('summary.taxes')}</dt>
+                      <dd className="font-semibold text-forest">
+                        {t('summary.included')}
+                      </dd>
                     </div>
                   ) : null}
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted">{t('summary.taxes')}</dt>
-                    <dd className="font-semibold text-forest">
-                      {taxIncluded ? t('summary.included') : money(taxTotal)}
-                    </dd>
-                  </div>
                   <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
                     <dt className="text-sm font-bold text-forest">{t('summary.total')}</dt>
-                    <dd className="text-lg font-bold text-forest">{money(total)}</dd>
+                    <dd className="text-lg font-bold text-forest">
+                      {moneyOrDash(total)}
+                    </dd>
                   </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted">{t('summary.deposit')}</dt>
-                    <dd className="font-semibold text-forest">{money(total)}</dd>
-                  </div>
+                  {hasTotal ? (
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-muted">
+                        {form.payment === 'bank'
+                          ? t('summary.dueByBankTransfer')
+                          : t('summary.payableToday')}
+                      </dt>
+                      <dd className="font-semibold text-forest">
+                        {money(total)}
+                      </dd>
+                    </div>
+                  ) : null}
                 </dl>
+                {form.payment === 'bank' && hasTotal ? (
+                  <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                    {t('summary.bankNoChargeToday')}
+                  </p>
+                ) : null}
                 {quoteError ? (
                   <div
                     role="alert"
@@ -1778,14 +2033,14 @@ export function BookingPage() {
                     {quoteError}
                   </div>
                 ) : null}
-                <div className="mt-4 flex items-start gap-2 rounded-xl bg-gold-pale p-3 text-[11px] leading-relaxed text-gold-deep">
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    event_available
-                  </span>
-                  <span>
-                    {t('summary.freeCancelHours', { hours: cutoffHours })} {t('summary.cancellationTerms')}
-                  </span>
-                </div>
+                {cancellationNotice ? (
+                  <div className="mt-4 flex items-start gap-2 rounded-xl bg-gold-pale p-3 text-[11px] leading-relaxed text-gold-deep">
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      event_available
+                    </span>
+                    <span>{cancellationNotice}</span>
+                  </div>
+                ) : null}
                 <p className="mt-4 text-[11px] leading-relaxed text-muted">{t('summary.help')}</p>
                 <span className="sr-only">{HOTEL.contact.email}</span>
               </div>
@@ -1807,7 +2062,9 @@ export function BookingPage() {
               <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-muted">
                 {t('summary.total')}
               </span>
-              <span className="block text-lg font-bold text-forest">{money(total)}</span>
+              <span className="block text-lg font-bold text-forest">
+                {moneyOrDash(total)}
+              </span>
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-forest-50 px-3 py-2 text-[12px] font-semibold text-forest">
               <span>{t('summary.details')}</span>
@@ -1818,28 +2075,41 @@ export function BookingPage() {
           </button>
           {mobileSummaryOpen ? (
             <div id="mobile-summary-details" className="pt-3">
+              {quoteLines.length === 0 ? (
+                <p className="mb-2 border-t border-line pt-3 text-[12px] leading-relaxed text-muted">
+                  {t('summary.priceOnContinue')}
+                </p>
+              ) : null}
               <dl className="space-y-1.5 border-t border-line pt-3 text-[12px]">
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted">{t('summary.roomTotal')}</dt>
-                  <dd className="font-semibold text-forest">{money(roomTotal)}</dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted">{t('summary.mealTotal')}</dt>
-                  <dd className="font-semibold text-forest">
-                    {mealTotal === 0 ? t('meal.included') : money(mealTotal)}
-                  </dd>
-                </div>
-                {discountTotal > 0 ? (
+                {quoteLines.map((line) => (
+                  <div
+                    key={line.code}
+                    className="flex items-start justify-between gap-3"
+                  >
+                    <dt className="text-muted">
+                      <span className="block">{lineLabel(line)}</span>
+                      <span className="block text-[11px] text-muted/80">
+                        {lineDetail(line)}
+                      </span>
+                    </dt>
+                    <dd className="shrink-0 font-semibold text-forest">
+                      {line.is_deduction
+                        ? `− ${money(line.amount)}`
+                        : money(line.amount)}
+                    </dd>
+                  </div>
+                ))}
+                {SHOW_TAX_INCLUDED_LABEL && taxIncluded ? (
                   <div className="flex justify-between gap-3">
-                    <dt className="text-muted">{t('summary.discount')}</dt>
-                    <dd className="font-semibold text-forest">− {money(discountTotal)}</dd>
+                    <dt className="text-muted">{t('summary.taxes')}</dt>
+                    <dd className="font-semibold text-forest">
+                      {t('summary.included')}
+                    </dd>
                   </div>
                 ) : null}
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted">{t('summary.taxes')}</dt>
-                  <dd className="font-semibold text-forest">
-                    {taxIncluded ? t('summary.included') : money(taxTotal)}
-                  </dd>
+                <div className="flex justify-between gap-3 border-t border-line pt-2">
+                  <dt className="font-bold text-forest">{t('summary.total')}</dt>
+                  <dd className="font-bold text-forest">{moneyOrDash(total)}</dd>
                 </div>
               </dl>
               {quoteError ? (

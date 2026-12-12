@@ -33,6 +33,14 @@ env = environ.Env(
     SENTRY_DSN=(str, ""),
     SENTRY_RELEASE=(str, ""),
     SENTRY_ENVIRONMENT=(str, ""),
+    BACKUP_HEARTBEAT_FILE=(str, ""),
+    ROOM_RELEASE_TIME=(str, "16:00"),
+    ROOM_RELEASE_DAY_OFFSET=(int, 1),
+    ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY=(bool, True),
+    AUTO_RELEASE_WITHOUT_CHECKOUT=(bool, False),
+    HOTEL_TIMEZONE=(str, "Africa/Nairobi"),
+    CHECKIN_TIME=(str, ""),
+    CHECKOUT_TIME=(str, ""),
 )
 
 for candidate in (REPO_ROOT / ".env", BASE_DIR / ".env"):
@@ -242,7 +250,16 @@ SESSION_COOKIE_AGE = 60 * 60 * 12  # a front desk shift
 LANGUAGE_CODE = "en"
 LANGUAGES = [("en", "English"), ("sw", "Kiswahili")]
 LOCALE_PATHS = [BASE_DIR / "locale"]
-TIME_ZONE = env("TIME_ZONE", default="Africa/Nairobi")
+ROOM_RELEASE_TIME = env("ROOM_RELEASE_TIME")
+ROOM_RELEASE_DAY_OFFSET = env("ROOM_RELEASE_DAY_OFFSET")
+ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY = env("ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY")
+AUTO_RELEASE_WITHOUT_CHECKOUT = env("AUTO_RELEASE_WITHOUT_CHECKOUT")
+HOTEL_TIMEZONE = env(
+    "HOTEL_TIMEZONE", default=env("TIME_ZONE", default="Africa/Nairobi")
+)
+CHECKIN_TIME = env("CHECKIN_TIME")
+CHECKOUT_TIME = env("CHECKOUT_TIME")
+TIME_ZONE = HOTEL_TIMEZONE
 USE_I18N = True
 USE_TZ = True
 
@@ -369,6 +386,7 @@ FRONT_DESK_EMAIL = env(
     "FRONT_DESK_EMAIL", default=_email_on_hotel_domain("frontdesk")
 )
 MANAGER_EMAIL = env("MANAGER_EMAIL", default=_email_on_hotel_domain("manager"))
+MANAGER_PHONE = env("MANAGER_PHONE", default=HOTEL["PHONE"])
 
 # ---------------------------------------------------------------------------
 # Payments and integrations
@@ -378,6 +396,14 @@ PAYMENTS_SANDBOX = env.bool("PAYMENTS_SANDBOX", default=False)
 PAYMENTS_MPESA_ENABLED = env.bool("PAYMENTS_MPESA_ENABLED", default=True)
 PAYMENTS_CARD_ENABLED = env.bool("PAYMENTS_CARD_ENABLED", default=True)
 PAYMENTS_BANK_ENABLED = env.bool("PAYMENTS_BANK_ENABLED", default=True)
+BANK_REMINDER_HOURS_BEFORE_EXPIRY = env.int("BANK_REMINDER_HOURS_BEFORE_EXPIRY", default=6)
+BANK_INSTRUCTIONS_EN = env("BANK_INSTRUCTIONS_EN", default="Use your booking reference as the payment narration and upload proof after payment.")
+BANK_INSTRUCTIONS_SW = env("BANK_INSTRUCTIONS_SW", default="Tumia nambari ya uhifadhi kama maelezo ya malipo kisha upakie uthibitisho baada ya kulipa.")
+JENGA_ENABLED = env.bool("JENGA_ENABLED", default=False)
+JENGA_MERCHANT_CODE = env("JENGA_MERCHANT_CODE", default="")
+JENGA_CONSUMER_SECRET = env("JENGA_CONSUMER_SECRET", default="")
+JENGA_API_KEY = env("JENGA_API_KEY", default="")
+JENGA_BASE_URL = env("JENGA_BASE_URL", default="")
 # A pending STK Push older than this many minutes is queried from Daraja.
 MPESA_QUERY_STALE_MINUTES = env.int("MPESA_QUERY_STALE_MINUTES", default=2)
 # Never query one STK Push more than this many times; staff intervention wins.
@@ -435,11 +461,20 @@ CARD_REFUNDS_VIA_API = env.bool("CARD_REFUNDS_VIA_API", default=False)
 CARD_QUERY_STALE_MINUTES = env.int("CARD_QUERY_STALE_MINUTES", default=2)
 CARD_QUERY_MAX_ATTEMPTS = env.int("CARD_QUERY_MAX_ATTEMPTS", default=3)
 
-BANK_NAME = env("BANK_NAME", default="Equity Bank Kenya")
-BANK_ACCOUNT_NAME = env("BANK_ACCOUNT_NAME", default=HOTEL["LEGAL_NAME"])
+BANK_NAME = env("BANK_NAME", default="")
+BANK_ACCOUNT_NAME = env("BANK_ACCOUNT_NAME", default="")
 BANK_ACCOUNT_NUMBER = env("BANK_ACCOUNT_NUMBER", default="")
 BANK_BRANCH = env("BANK_BRANCH", default="")
 BANK_SWIFT = env("BANK_SWIFT", default="")
+BANK_HOLD_HOURS = env.int("BANK_HOLD_HOURS", default=24)
+# Bank proof uploads: local filesystem by default; set to S3-compatible backend in production.
+BANK_PROOF_STORAGE_BACKEND = env("BANK_PROOF_STORAGE_BACKEND", default="")
+BANK_PROOF_S3_BUCKET = env("BANK_PROOF_S3_BUCKET", default="")
+BANK_PROOF_S3_REGION = env("BANK_PROOF_S3_REGION", default="")
+BANK_PROOF_S3_ENDPOINT_URL = env("BANK_PROOF_S3_ENDPOINT_URL", default="")
+BANK_PROOF_S3_ACCESS_KEY_ID = env("BANK_PROOF_S3_ACCESS_KEY_ID", default="")
+BANK_PROOF_S3_SECRET_ACCESS_KEY = env("BANK_PROOF_S3_SECRET_ACCESS_KEY", default="")
+BANK_PROOF_SIGNED_URL_SECONDS = env.int("BANK_PROOF_SIGNED_URL_SECONDS", default=300)
 
 SMS_PROVIDER = env("SMS_PROVIDER", default="stub")
 SMS_USERNAME = env("SMS_USERNAME", default="")
@@ -481,6 +516,7 @@ LOG_HANDLER = "json_console" if LOG_FORMAT == "json" else "console"
 SENTRY_DSN = env("SENTRY_DSN")
 SENTRY_RELEASE = env("SENTRY_RELEASE")
 SENTRY_ENVIRONMENT = env("SENTRY_ENVIRONMENT")
+BACKUP_HEARTBEAT_FILE = env("BACKUP_HEARTBEAT_FILE")
 
 LOGGING = {
     "version": 1,

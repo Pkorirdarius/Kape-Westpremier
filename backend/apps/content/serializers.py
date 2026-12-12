@@ -1,5 +1,8 @@
 from rest_framework import serializers
 
+from apps.common.models import HotelSetting
+from apps.common.policies import cancellation_policy
+
 from .models import BlogPost, Offer, PolicyPage, Review
 
 
@@ -44,6 +47,14 @@ class OfferSerializer(serializers.ModelSerializer):
 
 class PolicyPageSerializer(serializers.ModelSerializer):
     """Public legal text; the pending-approval state stays staff-only."""
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.slug == "cancellation":
+            cutoff_hours = HotelSetting.load().cancellation_cutoff_hours
+            data["body_en"] = cancellation_policy(cutoff_hours, "en")["body"]
+            data["body_sw"] = cancellation_policy(cutoff_hours, "sw")["body"]
+        return data
 
     class Meta:
         model = PolicyPage

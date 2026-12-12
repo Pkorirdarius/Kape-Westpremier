@@ -9,3 +9,14 @@
  * Still pending hotel confirmation; see docs/LAUNCH-CHECKLIST.md.
  */
 export const GYM_DAY_PASS_PRICE = 500;
+
+/**
+ * Whether the booking sidebar may say that VAT/service charge is "Included".
+ *
+ * HotelSetting.tax_included currently defaults to true, but the hotel has not
+ * confirmed in writing that its published room rates are tax-inclusive. Keep
+ * this false until that confirmation is recorded, so guests are not shown an
+ * unverified tax claim. When the hotel confirms, flip this to true; no other
+ * code change is needed.
+ */
+export const SHOW_TAX_INCLUDED_LABEL = false;

@@ -329,30 +329,44 @@ def process_c2b_confirmation(payload, *, signature_valid: bool = True) -> dict:
     return ACCEPTED
 
 
-def query_stale_mpesa_payments(*, limit: int = 50, now=None) -> dict:
-    """Daraja STK Query fallback for payments whose callback never arrived."""
+def query_stale_mpesa_payments(
+    *, limit: int = 50, now=None, payment: Payment | None = None
+) -> dict:
+    """Daraja STK Query fallback for payments whose callback never arrived.
+
+    Pass ``payment`` to re-query one row for the front desk. A targeted query
+    skips the staleness and attempt filters, but still settles through the same
+    amount, phone and duplicate-receipt checks as the scheduled job.
+    """
 
     counts = {"queried": 0, "succeeded": 0, "failed": 0, "pending": 0, "errors": 0}
     if not is_enabled(Payment.Provider.MPESA):
         return counts
 
     now = now or timezone.now()
-    stale_minutes = max(1, settings.MPESA_QUERY_STALE_MINUTES)
-    cutoff = now - timedelta(minutes=stale_minutes)
-    queryset = (
-        Payment.objects.filter(
+    if payment is not None:
+        queryset = Payment.objects.filter(
+            pk=payment.pk,
             provider=Payment.Provider.MPESA,
             status__in=(Payment.Status.INITIATED, Payment.Status.PENDING),
+        ).exclude(checkout_request_id="")
+    else:
+        stale_minutes = max(1, settings.MPESA_QUERY_STALE_MINUTES)
+        cutoff = now - timedelta(minutes=stale_minutes)
+        queryset = (
+            Payment.objects.filter(
+                provider=Payment.Provider.MPESA,
+                status__in=(Payment.Status.INITIATED, Payment.Status.PENDING),
+            )
+            .exclude(checkout_request_id="")
+            .filter(
+                Q(last_queried_at__isnull=True, updated_at__lte=cutoff)
+                | Q(last_queried_at__lte=cutoff)
+            )
         )
-        .exclude(checkout_request_id="")
-        .filter(
-            Q(last_queried_at__isnull=True, updated_at__lte=cutoff)
-            | Q(last_queried_at__lte=cutoff)
-        )
-    )
-    max_attempts = settings.MPESA_QUERY_MAX_ATTEMPTS
-    if max_attempts > 0:
-        queryset = queryset.filter(query_attempts__lt=max_attempts)
+        max_attempts = settings.MPESA_QUERY_MAX_ATTEMPTS
+        if max_attempts > 0:
+            queryset = queryset.filter(query_attempts__lt=max_attempts)
 
     provider = get_provider(Payment.Provider.MPESA)
     for payment in queryset.order_by("updated_at")[:limit]:

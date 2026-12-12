@@ -1,0 +1,10 @@
+<p>Hello {{ booking.first_name }},</p>
+<p>Please complete your bank transfer for booking <strong>{{ booking.reference }}</strong>.</p>
+<p><strong>Amount:</strong> KES {{ payment.amount|floatformat:0 }}</p>
+<p><strong>Bank:</strong> {{ bank.bank_name }}</p>
+<p><strong>Account name:</strong> {{ bank.account_name }}</p>
+<p><strong>Account number:</strong> {{ bank.account_number }}</p>
+<p><strong>Branch:</strong> {{ bank.branch }}</p>
+<p><strong>Payment narration / reference:</strong> {{ booking.reference }}</p>
+<p>{{ bank.instructions_en }}</p>
+<p>We will confirm your booking after the front desk verifies the transfer.</p>

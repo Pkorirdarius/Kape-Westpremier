@@ -103,15 +103,23 @@ def test_confirmed_executive_suite_board_rates(board_plans, code, one_guest, two
     assert int(_quote(room, plan, 2).total) == two_guests
 
 
-def test_extra_person_charge_is_a_meal_charge_not_room_charge(board_plans):
+def test_extra_person_charge_is_separate_from_the_board_total(board_plans):
+    """The board line is the one-guest rate; extra guests are shown separately."""
+
     room = _room("deluxe", "6000.00")
     plan = board_plans["breakfast"]
 
     quote = _quote(room, plan, 2)
 
-    assert int(quote.accommodation_total) == 6000
-    assert int(quote.meal_total) == 2500
+    assert int(quote.room_base_total) == 6000
+    assert int(quote.accommodation_total) == 7000  # 6,000 room + 1,000 board
+    assert int(quote.extra_guest_total) == 1500
+    assert int(quote.meal_total) == 0  # board is part of accommodation now
     assert int(quote.total) == 8500
+    assert [line["code"] for line in quote.breakdown_lines] == [
+        "board",
+        "extra_guest",
+    ]
 
 
 @pytest.mark.parametrize(

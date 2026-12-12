@@ -4,6 +4,7 @@ import { usePageMeta } from '../components/Page';
 import { whatsappHref } from '../config/hotel';
 import { GYM_DAY_PASS_PRICE } from '../config/prices';
 import { useI18n } from '../i18n-context';
+import { AmenityIcon } from '../components/icons/AmenityIcon';
 
 const FACILITIES = [
   {
@@ -109,9 +110,7 @@ export function FacilitiesPage() {
               className="aspect-[5/4] w-full rounded-[28px] object-cover shadow-lift"
             />
             <span className="pill absolute bottom-4 left-4 bg-cream/95 text-forest">
-              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                groups
-              </span>
+              <AmenityIcon name="sleeps" size={14} />
               <span>{t('facilities.openAll')}</span>
             </span>
           </div>
@@ -137,9 +136,10 @@ export function FacilitiesPage() {
                     {facility.pillIcon === 'dot' ? (
                       <span className="h-1.5 w-1.5 rounded-full bg-[#1FA855]" />
                     ) : (
-                      <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                        {facility.pillIcon}
-                      </span>
+                      <AmenityIcon
+                        name={facility.pillIcon === 'co_present' ? 'lounge_area' : facility.pillIcon === 'fitness_center' ? 'room_service' : 'free_cancellation'}
+                        size={14}
+                      />
                     )}
                     <span>
                       {t(facility.pillKey, {
@@ -155,16 +155,15 @@ export function FacilitiesPage() {
                       <h2 className="heading-sm mt-2">{t(facility.name)}</h2>
                     </div>
                     <span className="icon-tile">
-                      <span className="material-symbols-outlined" aria-hidden="true">
-                        {facility.icon}
-                      </span>
+                      <AmenityIcon
+                        name={facility.icon === 'restaurant' ? 'room_service' : facility.icon === 'local_cafe' ? 'room_service' : facility.icon === 'co_present' ? 'lounge_area' : 'room_service'}
+                        size={24}
+                      />
                     </span>
                   </div>
                   <p className="mt-3 text-sm leading-relaxed text-muted">{t(facility.description)}</p>
                   <p className="mt-4 inline-flex items-center gap-2 text-[12px] font-semibold text-forest">
-                    <span className="material-symbols-outlined text-[17px] text-gold-deep" aria-hidden="true">
-                      schedule
-                    </span>
+                    <AmenityIcon name="free_cancellation" size={17} className="text-gold-deep" />
                     <span>{t(facility.hours)}</span>
                   </p>
                   <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -173,9 +172,7 @@ export function FacilitiesPage() {
                     </Link>
                     <Link to={facility.secondary.to} className="link-arrow text-[13px]">
                       <span>{t(facility.secondary.label)}</span>
-                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                        arrow_forward
-                      </span>
+                      <span aria-hidden="true">→</span>
                     </Link>
                   </div>
                 </div>
@@ -200,9 +197,10 @@ export function FacilitiesPage() {
                   className="flex items-start gap-3 rounded-2xl bg-white p-4 ring-1 ring-line"
                 >
                   <span className="icon-tile h-10 w-10 rounded-xl">
-                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                      {extra.icon}
-                    </span>
+                    <AmenityIcon
+                      name={extra.icon === 'local_parking' ? 'room_size' : extra.icon === 'accessible' ? 'lounge_area' : 'room_service'}
+                      size={20}
+                    />
                   </span>
                   <div>
                     <h3 className="text-[13px] font-bold text-forest">{t(extra.title)}</h3>

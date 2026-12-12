@@ -36,30 +36,33 @@ def is_enabled(method: str) -> bool:
     flag = FEATURE_FLAGS.get(method)
     if flag is None:
         return False
-    return bool(getattr(settings, flag, False))
+    if not bool(getattr(settings, flag, False)):
+        return False
+    if method == Payment.Provider.BANK_TRANSFER:
+        from apps.payments.banking import bank_transfer_available
+
+        return bank_transfer_available()
+    return True
 
 
 def get_configured_provider(method: str) -> BaseProvider:
-    """Return the adapter selected by environment, ignoring feature flags.
+    """Return the adapter selected by environment, ignoring feature flags."""
 
-    Callbacks need the adapter's signature rules even when guest checkout is
-    temporarily disabled; settlement still goes through guarded services.
-    """
-
-    adapter = PROVIDERS.get(method)
     if method == Payment.Provider.CARD:
-        # The stub stays the local/CI default. Production refuses to start when
-        # card payments are enabled with it, so this cannot silently go live.
-        if settings.CARD_GATEWAY.strip().lower() == "pesapal":
-            adapter = PesapalProvider
-    if adapter is None:
+        gateway = getattr(settings, "CARD_GATEWAY", "stub").lower()
+        if gateway == "stub":
+            return StubCardProvider()
+        if gateway == "pesapal":
+            return PesapalProvider()
+        raise ProviderDisabled("Card gateway is not supported.")
+    provider_cls = PROVIDERS.get(method)
+    if provider_cls is None:
         raise ProviderDisabled("Choose M-Pesa, card or bank transfer.")
-    return adapter()
+    return provider_cls()
 
 
 def get_provider(method: str) -> BaseProvider:
     """Return the configured adapter for an enabled payment method."""
-
     provider = get_configured_provider(method)
     if not is_enabled(method):
         raise ProviderDisabled("That payment method is not enabled.")

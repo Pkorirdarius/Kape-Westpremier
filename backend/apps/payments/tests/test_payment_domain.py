@@ -276,7 +276,7 @@ def test_price_override_is_audited_and_only_allowed_before_settlement():
         )
 
 
-def test_late_callback_after_hold_expiry_is_flagged_not_confirmed(
+def test_late_callback_after_hold_expiry_reinstates_when_free(
     api, booking_payload
 ):
     reference = api.post(
@@ -316,13 +316,9 @@ def test_late_callback_after_hold_expiry_is_flagged_not_confirmed(
 
     paid.refresh_from_db()
     assert paid.status == Payment.Status.SUCCEEDED
-    assert paid.requires_review is True
-    assert "no longer payable" in paid.review_reason
+    assert paid.requires_review is False
     booking.refresh_from_db()
-    assert booking.status == BookingStatus.EXPIRED
-    assert PaymentEvent.objects.filter(
-        payment=paid, event_type=PaymentEvent.EventType.SECURITY_EVENT
-    ).exists()
+    assert booking.status == BookingStatus.PENDING_CONFIRMATION
 
 
 def test_provider_reference_migration_rejects_duplicates_with_a_clear_message():

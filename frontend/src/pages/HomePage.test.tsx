@@ -2,12 +2,27 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastProvider } from '../components/ToastProvider';
 import { I18nProvider } from '../i18n-context';
 import { createQueryClient } from '../lib/query/queryClient';
 import { HomePage } from './HomePage';
+
+function roomResponse() {
+  return {
+    ok: true,
+    status: 200,
+    headers: { get: () => 'application/json' },
+    json: async () => [
+      { slug: 'superior', from_price: 7000 },
+      { slug: 'deluxe', from_price: 7000 },
+      { slug: 'twin', from_price: 7000 },
+      { slug: 'en-suite', from_price: 10000 },
+    ],
+    text: async () => '[]',
+  } as unknown as Response;
+}
 
 function renderHome() {
   const client = createQueryClient();
@@ -23,6 +38,14 @@ function renderHome() {
     </QueryClientProvider>,
   );
 }
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(async () => roomResponse()));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('home hero slideshow', () => {
   it('shows the real hotel photos and lets guests choose a slide', async () => {
@@ -52,5 +75,12 @@ describe('home hero slideshow', () => {
   it('uses the new opening year', () => {
     renderHome();
     expect(screen.getByText(/Since 2026/)).toBeInTheDocument();
+  });
+
+  it('shows room starting prices returned by the server', async () => {
+    renderHome();
+
+    expect(await screen.findAllByText(/From KES 7,000 per night/)).toHaveLength(3);
+    expect(screen.getByText(/From KES 10,000 per night/)).toBeInTheDocument();
   });
 });

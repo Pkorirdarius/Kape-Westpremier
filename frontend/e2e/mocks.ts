@@ -9,12 +9,13 @@ import type { Page, Request, Route } from '@playwright/test';
 export const TEST_BOOKING_REFERENCE = 'WP-E2E-0001';
 export const TEST_PAYMENT_REFERENCE = 'PAY-E2E-0001';
 
-export type PaymentStatus = 'pending' | 'succeeded' | 'failed';
+export type PaymentStatus = 'pending' | 'succeeded' | 'failed' | 'cancelled' | 'expired';
 export type StaffRole = 'front_desk' | 'director' | 'marketing';
 
 export interface ApiCall {
   method: string;
   path: string;
+  query?: string;
   body?: unknown;
 }
 
@@ -27,6 +28,10 @@ export interface ApiMockOptions {
   bookingStatus?: string;
   /** Status of the payment returned by poll/initiate calls. */
   paymentStatus?: PaymentStatus;
+  /** Status returned for the gym day-pass payment poll. */
+  gymPaymentStatus?: PaymentStatus;
+  /** Status returned after hosted-card return/cancel verification. */
+  cardReturnStatus?: PaymentStatus;
   /** Return 404 for guest booking lookup. */
   bookingNotFound?: boolean;
   /** Number of room bookings reported as received in the alert window. */
@@ -95,7 +100,7 @@ function paymentFixture(
     provider_display:
       provider === 'mpesa' ? 'M-Pesa' : provider === 'card' ? 'Card' : 'Bank transfer',
     status,
-    amount: 40800,
+    amount: 17000,
     currency: 'KES',
     phone: '+254712345678',
     provider_reference: '',
@@ -152,12 +157,23 @@ function bookingFixture(status: string, paymentStatus: PaymentStatus) {
     notes: '',
     language: 'en',
     currency: 'KES',
-    accommodation_total: 36000,
-    meal_total: 4800,
+    room_base_total: 12000,
+    accommodation_total: 14000,
+    extra_guest_total: 3000,
+    meal_total: 0,
     discount_total: 0,
     tax_total: 0,
-    total: 40800,
+    tax_included: true,
+    total: 17000,
+    breakdown_lines: quoteBreakdown(),
     cancellation_cutoff_hours: 48,
+    cancellation_policy: {
+      cutoff_hours: 48,
+      summary_en:
+        'Free cancellation until 48 hours before check-in. Within 48 hours with notice: 50% refund. No-show: no refund.',
+      summary_sw:
+        'Kughairi bila malipo hadi saa 48 kabla ya kuingia. Ndani ya saa 48 ukiwajulisha: 50% hurejeshwa. Usipofika: hakuna kurejeshewa.',
+    },
     free_cancellation_until: isoFromNow(5),
     hold_expires_at: isoFromNow(1),
     can_cancel: status !== 'cancelled',
@@ -165,6 +181,41 @@ function bookingFixture(status: string, paymentStatus: PaymentStatus) {
     latest_payment: paymentSummaryFixture(paymentStatus),
     status_events: [],
   };
+}
+
+function quoteBreakdown(guests = 2) {
+  const extraGuests = Math.max(0, guests - 1);
+  const lines = [
+    {
+      code: 'board',
+      description_en: 'Superior Room, Bed & breakfast',
+      description_sw: 'Chumba cha Superior, Chumba na kifungua kinywa',
+      detail_en: '2 nights × KES 7,000',
+      detail_sw: 'usiku 2 × KES 7,000',
+      quantity: 2,
+      nights: 2,
+      guests: 0,
+      unit_amount: 7000,
+      amount: 14000,
+      is_deduction: false,
+    },
+  ];
+  if (extraGuests > 0) {
+    lines.push({
+      code: 'extra_guest',
+      description_en: 'Extra guest',
+      description_sw: 'Mgeni wa ziada',
+      detail_en: `${extraGuests} guests × 2 nights × KES 1,500`,
+      detail_sw: `mgeni ${extraGuests} × usiku 2 × KES 1,500`,
+      quantity: extraGuests * 2,
+      nights: 2,
+      guests: extraGuests,
+      unit_amount: 1500,
+      amount: extraGuests * 2 * 1500,
+      is_deduction: false,
+    });
+  }
+  return lines;
 }
 
 function quoteFixture(body: Record<string, unknown>) {
@@ -182,18 +233,28 @@ function quoteFixture(body: Record<string, unknown>) {
     nights: 2,
     currency: 'KES',
     nightly_rates: [
-      { date: checkin, rate: 18000, rate_name: 'Flexible' },
-      { date: checkout, rate: 18000, rate_name: 'Flexible' },
+      { date: checkin, rate: 6000, rate_name: 'Flexible' },
+      { date: checkout, rate: 6000, rate_name: 'Flexible' },
     ],
-    accommodation_total: 36000,
-    meal_total: 2400 * guests,
+    room_base_total: 12000,
+    accommodation_total: 14000,
+    extra_guest_total: 1500 * Math.max(0, guests - 1) * 2,
+    meal_total: 0,
     discount_percent: 0,
     discount_total: 0,
     tax_total: 0,
     tax_included: true,
     tax_rate_percent: 0,
-    total: 36000 + 2400 * guests,
+    total: 14000 + 1500 * Math.max(0, guests - 1) * 2,
+    breakdown_lines: quoteBreakdown(guests),
     cancellation_cutoff_hours: 48,
+    cancellation_policy: {
+      cutoff_hours: 48,
+      summary_en:
+        'Free cancellation until 48 hours before check-in. Within 48 hours with notice: 50% refund. No-show: no refund.',
+      summary_sw:
+        'Kughairi bila malipo hadi saa 48 kabla ya kuingia. Ndani ya saa 48 ukiwajulisha: 50% hurejeshwa. Usipofika: hakuna kurejeshewa.',
+    },
     free_cancellation_until: isoFromNow(5),
     available_rooms: 4,
   };
@@ -239,7 +300,7 @@ function queueFixture(newBookingCount: number) {
         guest_name: 'Asha Njoroge',
         phone: '+254712345678',
         summary: 'Two-night stay awaiting confirmation',
-        amount: 40800,
+        amount: 17000,
         status: 'pending_confirmation',
         payment_status: 'succeeded',
         created_at: isoFromNow(-0.02),
@@ -293,6 +354,8 @@ export async function installApiMocks(
     sandboxFailed: false,
     cancelled: false,
     paymentProvider: 'mpesa' as string,
+    gymPaymentStatus: options.gymPaymentStatus ?? 'succeeded',
+    gymPhone: '',
     rooms: [
       {
         id: 1,
@@ -331,10 +394,11 @@ export async function installApiMocks(
 
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
+    const url = new URL(request.url());
     const path = apiPath(request);
     const method = request.method();
     const body = readBody(request);
-    calls.push({ method, path, body });
+    calls.push({ method, path, query: url.search, body });
 
     if (path === '/auth/csrf/') {
       await route.fulfill({ status: 204 });
@@ -378,6 +442,99 @@ export async function installApiMocks(
         { id: 'room-only', name: 'Room only', supplement: 0 },
         { id: 'breakfast', name: 'Breakfast', supplement: 1200 },
       ]);
+      return;
+    }
+
+    if (method === 'GET' && path === '/facilities/gym/availability/') {
+      await json(route, 200, {
+        date: new URL(request.url()).searchParams.get('date') ?? dateFromNow(0),
+        remaining: 5,
+        price: 500,
+      });
+      return;
+    }
+
+    if (method === 'POST' && path === '/facilities/gym/day-passes/') {
+      const requestBody = (body ?? {}) as Record<string, unknown>;
+      state.gymPhone = String(requestBody.phone ?? '');
+      await json(route, 201, {
+        day_pass: {
+          reference: 'GYM-E2E-0001',
+          date: requestBody.date,
+          full_name: requestBody.full_name,
+          phone: state.gymPhone,
+          email: '',
+          amount: 500,
+          payment_method: 'mpesa',
+          payment_method_display: 'M-Pesa',
+          status: 'pending_payment',
+          status_display: 'Pending payment',
+          qr_token: null,
+          qr_url: null,
+          paid_at: null,
+          created_at: new Date().toISOString(),
+        },
+      });
+      return;
+    }
+
+    const gymInitiateMatch = path.match(/^\/payments\/gym\/day-passes\/([^/]+)\/$/);
+    if (method === 'POST' && gymInitiateMatch) {
+      await json(route, 201, {
+        payment: {
+          reference: 'PAY-GYM-E2E-0001',
+          purpose: 'gym_day_pass',
+          provider: 'mpesa',
+          status: 'pending',
+          amount: 500,
+          currency: 'KES',
+          failure_code: '',
+          failure_message: '',
+        },
+        message: 'Check your phone to approve the M-Pesa request.',
+        sandbox: true,
+      });
+      return;
+    }
+
+    if (method === 'GET' && path === '/payments/PAY-GYM-E2E-0001/') {
+      const status = state.gymPaymentStatus;
+      await json(route, 200, {
+        reference: 'PAY-GYM-E2E-0001',
+        purpose: 'gym_day_pass',
+        provider: 'mpesa',
+        status,
+        amount: 500,
+        currency: 'KES',
+        failure_code: status === 'failed' ? '1032' : '',
+        failure_message: status === 'failed' ? 'Payment was cancelled.' : '',
+      });
+      return;
+    }
+
+    const gymLookupMatch = path.match(/^\/facilities\/gym\/day-passes\/([^/]+)\/$/);
+    if (method === 'GET' && gymLookupMatch) {
+      const phone = url.searchParams.get('phone') ?? '';
+      if (phone !== state.gymPhone) {
+        await json(route, 404, errorEnvelope('not_found', 'Day pass not found', 404));
+        return;
+      }
+      await json(route, 200, {
+        reference: gymLookupMatch[1],
+        date: dateFromNow(0),
+        full_name: 'E2E Guest',
+        phone,
+        email: '',
+        amount: 500,
+        payment_method: 'mpesa',
+        payment_method_display: 'M-Pesa',
+        status: 'confirmed',
+        status_display: 'Confirmed',
+        qr_token: 'gym-qr-token',
+        qr_url: '/api/v1/facilities/gym/day-passes/GYM-E2E-0001/qr/',
+        paid_at: new Date().toISOString(),
+        created_at: new Date().toISOString(),
+      });
       return;
     }
 
@@ -463,6 +620,25 @@ export async function installApiMocks(
           swift: 'E2EBKE00',
         },
         sandbox: true,
+      });
+      return;
+    }
+
+    const cardReturnMatch = path.match(/^\/payments\/card\/([^/]+)\/return\/$/);
+    if (method === 'POST' && cardReturnMatch) {
+      const status = options.cardReturnStatus ?? 'succeeded';
+      await json(route, 200, {
+        public_id: cardReturnMatch[1],
+        status,
+        status_display: status,
+        provider: 'card',
+        amount: 17000,
+        currency: 'KES',
+        requires_review: false,
+        message:
+          status === 'succeeded'
+            ? 'Your payment has been received.'
+            : 'The card payment was not completed.',
       });
       return;
     }
@@ -626,7 +802,7 @@ export async function installApiMocks(
             provider_display: 'M-Pesa',
             status: 'succeeded',
             status_display: 'Payment received',
-            amount: 40800,
+            amount: 17000,
             currency: 'KES',
             phone: '+254712345678',
             provider_reference: '',
@@ -636,7 +812,7 @@ export async function installApiMocks(
           },
         ],
         count: 1,
-        total_amount: 40800,
+        total_amount: 17000,
       });
       return;
     }
