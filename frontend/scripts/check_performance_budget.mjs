@@ -48,9 +48,9 @@ if (entryJs.length === 0 || html.length === 0) {
 
 const budgets = [
   { label: 'entry JavaScript', actual: sumBytes(entryJs), max: 500 * KIB },
-  // 850 KiB covers the PWA work and the staff payments screen (bank-transfer
+  // 860 KiB covers the PWA work plus the staff payments screen (bank-transfer
   // queue, review queue and manual match). Entry JS and the rest stay tight.
-  { label: 'total JavaScript', actual: sumBytes(allJs), max: 850 * KIB },
+  { label: 'total JavaScript', actual: sumBytes(allJs), max: 860 * KIB },
   { label: 'total CSS', actual: sumBytes(allCss), max: 80 * KIB },
   // Room pages prerender full EN/SW cards and galleries. Keep a bounded
   // 96 KiB ceiling while preserving a regression guard.

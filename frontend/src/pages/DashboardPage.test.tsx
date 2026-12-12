@@ -728,6 +728,8 @@ describe('DashboardPage', () => {
         amount: 19400,
       });
     });
+  });
+
   it('clears only the app caches when staff sign out', async () => {
     const deleteCache = vi.fn().mockResolvedValue(true);
     vi.stubGlobal('caches', {
