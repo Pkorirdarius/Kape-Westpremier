@@ -44,13 +44,13 @@ ROOMS = [
         "name_sw": "Chumba cha Superior",
         "description_en": (
             "King Bed, orthopedic mattress, spacious room and bathroom, "
-            "Strong WiFi, Smart TV, Safe Box, ironing box, room service and "
+            "Strong WiFi, Smart TV, Safe Box, ironing facilities, room service and "
             "smart card doors. Best for couples and solo travellers wanting "
             "extra comfort. 202 is multipurpose room,Can work as superior room too."
         ),
         "description_sw": (
             "Kitanda cha King, godoro la mifupa, chumba na bafu kubwa, WiFi "
-            "imara, TV janja, sanduku la usalama, sanduku la pasi, huduma ya "
+            "imara, TV janja, sanduku la usalama, vifaa vya kupasia, huduma ya "
             "chumbani na milango ya kadi janja. Bora kwa wanandoa na wasafiri "
             "peke yao wanaotaka faraja zaidi. 202 is multipurpose room,Can work "
             "as superior room too."
@@ -67,11 +67,8 @@ ROOMS = [
         # Confirmed rates for one guest: BB 7,000 / HB 8,500 / FB 10,000.
         # Board supplements and the KES 1,500 extra-guest charge are on MealPlan.
         "weekday": Decimal("6000.00"),
-        "image": "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1200&q=80",
-        "amenities": COMMON_AMENITIES
-        + [
-            amenity("iron", "Ironing box", "Sanduku la pasi"),
-        ],
+        "image": "https://westpremierhotel.co.ke/images/room-superior-3.webp",
+        "amenities": COMMON_AMENITIES,
     },
     {
         "slug": "deluxe",
@@ -79,13 +76,13 @@ ROOMS = [
         "name_sw": "Chumba cha Deluxe",
         "description_en": (
             "Queen Bed, orthopedic mattress, spacious room and bathroom, "
-            "Strong WiFi, Smart TV, Safe Box, ironing box, room service, smart "
+            "Strong WiFi, Smart TV, Safe Box, ironing facilities, room service, smart "
             "card doors, fridge and balcony. Best for families, business "
             "travellers and long stays."
         ),
         "description_sw": (
             "Kitanda cha Queen, godoro la mifupa, chumba na bafu kubwa, WiFi "
-            "imara, TV janja, sanduku la usalama, sanduku la pasi, huduma ya "
+            "imara, TV janja, sanduku la usalama, vifaa vya kupasia, huduma ya "
             "chumbani, milango ya kadi janja, friji na balkoni. Bora kwa "
             "familia, wasafiri wa biashara na kukaa kwa muda mrefu."
         ),
@@ -98,10 +95,9 @@ ROOMS = [
         "numbers": ["204", "205", "206", "207", "108", "109"],
         # Confirmed rates for one guest: BB 7,000 / HB 8,500 / FB 10,000.
         "weekday": Decimal("6000.00"),
-        "image": "https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=1200&q=80",
+        "image": "https://westpremierhotel.co.ke/images/room-deluxe-2.webp",
         "amenities": COMMON_AMENITIES
         + [
-            amenity("iron", "Ironing box", "Sanduku la pasi"),
             amenity("kitchen", "Fridge", "Friji"),
             amenity("balcony", "Balcony", "Balkoni"),
         ],
@@ -112,13 +108,13 @@ ROOMS = [
         "name_sw": "Chumba cha vitanda viwili",
         "description_en": (
             "Single beds with orthopedic mattresses, spacious room and "
-            "bathroom, Strong WiFi, Smart TV, Safe Box, ironing box, room "
+            "bathroom, Strong WiFi, Smart TV, Safe Box, ironing facilities, room "
             "service, smart card doors and fridge. Best for friends, colleagues "
             "and family."
         ),
         "description_sw": (
             "Vitanda vya mtu mmoja vyenye magodoro ya mifupa, chumba na bafu "
-            "kubwa, WiFi imara, TV janja, sanduku la usalama, sanduku la pasi, "
+            "kubwa, WiFi imara, TV janja, sanduku la usalama, vifaa vya kupasia, "
             "huduma ya chumbani, milango ya kadi janja na friji. Bora kwa "
             "marafiki, wafanyakazi wenzako na familia."
         ),
@@ -135,7 +131,6 @@ ROOMS = [
         "image": "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80",
         "amenities": COMMON_AMENITIES
         + [
-            amenity("iron", "Ironing box", "Sanduku la pasi"),
             amenity("kitchen", "Fridge", "Friji"),
         ],
     },
@@ -145,17 +140,17 @@ ROOMS = [
         "name_sw": "Chumba chenye bafu ya ndani",
         "description_en": (
             "King Bed, orthopedic mattress, spacious room and bathroom, "
-            "Strong WiFi, Smart TV, Safe Box, ironing stand and iron box, room "
+            "Strong WiFi, Smart TV, Safe Box, ironing facilities, room "
             "service, smart card doors, fridge, microwave, mini kitchenette, "
             "IP phone and a spacious lounge area with seating for four. Best "
             "for VIP guests, families and special occasions."
         ),
         "description_sw": (
             "Kitanda cha King, godoro la mifupa, chumba na bafu kubwa, WiFi "
-            "imara, TV janja, sanduku la usalama, stendi ya pasi na sanduku la "
-            "pasi, huduma ya chumbani, milango ya kadi janja, friji, "
-            "maikrowevu, jikoni ndogo, simu ya IP na sebule kubwa yenye viti "
-            "vinne. Bora kwa wageni wa VIP, familia na hafla maalum."
+            "imara, TV janja, sanduku la usalama, vifaa vya kupasia, huduma ya "
+            "chumbani, milango ya kadi janja, friji, maikrowevu, jikoni ndogo, "
+            "simu ya IP na sebule kubwa yenye viti vinne. Bora kwa wageni wa "
+            "VIP, familia na hafla maalum."
         ),
         "sleeps": 2,
         "size_sqm": 0,
@@ -167,10 +162,9 @@ ROOMS = [
         # The hotel calls this the Executive Suite: BB 10,000 / HB 11,500 / FB 13,000
         # for one guest.
         "weekday": Decimal("9000.00"),
-        "image": "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80",
+        "image": "https://westpremierhotel.co.ke/images/room-mara.webp",
         "amenities": COMMON_AMENITIES
         + [
-            amenity("iron", "Ironing stand and iron box", "Stendi ya pasi na sanduku la pasi"),
             amenity("kitchen", "Fridge", "Friji"),
             amenity("microwave", "Microwave", "Maikrowevu"),
             amenity("countertops", "Mini kitchenette", "Jikoni ndogo"),

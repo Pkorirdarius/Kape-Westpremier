@@ -34,7 +34,8 @@ import {
   useStaffRoomStatusMutation,
   useStaffRooms,
 } from '../lib/query/hooks';
-import { addDaysISO, todayISO } from '../utils';
+import { addDaysISO, todayISO } from '../utils';import { Icon } from '../components/icons';
+
 
 interface RecentAction {
   action: DeskAction;
@@ -180,9 +181,7 @@ function ViewSiteLink() {
       to="/"
       className="hidden min-h-[40px] items-center gap-1.5 rounded-full border border-white/15 px-3 text-[11px] font-semibold text-white/70 transition hover:text-white sm:inline-flex"
     >
-      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-        open_in_new
-      </span>
+      <Icon name="open_in_new" size={16} aria-hidden="true" />
       <span>{t('dash.viewSite')}</span>
     </Link>
   );
@@ -233,9 +232,7 @@ function LoginScreen({ notice }: { notice?: string | null }) {
       <main className="flex flex-1 items-center justify-center px-4 py-10">
         <section className="w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.06] p-6 shadow-lift backdrop-blur sm:p-8">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gold/15 text-gold ring-1 ring-gold/25">
-            <span className="material-symbols-outlined text-[24px]" aria-hidden="true">
-              badge
-            </span>
+            <Icon name="badge" size={24} aria-hidden="true" />
           </span>
           <h1 className="mt-5 font-serif text-3xl text-white">{t('dash.login.title')}</h1>
           <p className="mt-2 text-sm leading-relaxed text-white/55">{t('dash.login.subtitle')}</p>
@@ -387,9 +384,7 @@ function RoomsPanel() {
 
       {hasProvisional ? (
         <p className="mt-4 flex items-start gap-2 rounded-xl border border-amber-300/20 bg-amber-400/[0.07] px-3 py-2 text-[11px] leading-relaxed text-amber-100/80">
-          <span className="material-symbols-outlined text-[16px] text-amber-200" aria-hidden="true">
-            info
-          </span>
+          <Icon name="info" size={16} className="text-amber-200" aria-hidden="true" />
           <span>{t('dash.rooms.provisional')}</span>
         </p>
       ) : null}
@@ -442,9 +437,7 @@ function RoomsPanel() {
                         onClick={() => void changeStatus(room)}
                         className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-gold/40 px-3 text-[11px] font-bold text-gold transition hover:bg-gold/10 disabled:opacity-50"
                       >
-                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                          {occupied ? 'cancel' : 'check_circle'}
-                        </span>
+                        <Icon name={occupied ? 'cancel' : 'check_circle'} size={15} aria-hidden="true" />
                         <span>
                           {t(occupied ? 'dash.rooms.markFree' : 'dash.rooms.markOccupied')}
                         </span>
@@ -583,9 +576,7 @@ function ReportsPanel() {
               href={paymentReportCsvUrl({ start, end })}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-gold/40 px-3 text-[11px] font-bold text-gold transition hover:bg-gold/10"
             >
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                download
-              </span>
+              <Icon name="download" size={16} aria-hidden="true" />
               <span>{t('dash.reports.download')}</span>
             </a>
           </div>
@@ -950,9 +941,7 @@ function FrontDeskBoard({ user }: { user: User }) {
                 to="/content-review"
                 className="hidden min-h-[40px] items-center gap-1.5 rounded-full border border-white/15 px-3 text-[11px] font-semibold text-white/70 transition hover:border-white/30 hover:text-white sm:inline-flex"
               >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  fact_check
-                </span>
+                <Icon name="fact_check" size={16} aria-hidden="true" />
                 <span>{t('dash.contentReview')}</span>
               </Link>
               <LanguageButton />
@@ -972,9 +961,7 @@ function FrontDeskBoard({ user }: { user: User }) {
                   aria-label={t('dash.logout')}
                   className="ml-1 inline-flex min-h-[34px] items-center gap-1 rounded-full px-2 text-[10px] font-bold uppercase tracking-[0.1em] text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
                 >
-                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                    logout
-                  </span>
+                  <Icon name="logout" size={15} aria-hidden="true" />
                   <span className="hidden lg:inline">{t('dash.logout')}</span>
                 </button>
               </div>
@@ -997,9 +984,7 @@ function FrontDeskBoard({ user }: { user: User }) {
                 onClick={refresh}
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-white/15 px-4 text-[12px] font-semibold text-white/70 transition hover:border-white/30 hover:text-white"
               >
-                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
-                  refresh
-                </span>
+                <Icon name="refresh" size={17} aria-hidden="true" />
                 <span>{t('dash.refresh')}</span>
               </button>
               {soundEnabled ? (
@@ -1007,9 +992,7 @@ function FrontDeskBoard({ user }: { user: User }) {
                   role="status"
                   className="inline-flex min-h-[28px] items-center gap-1 text-[10px] font-bold text-[#3DDC84]"
                 >
-                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                    volume_up
-                  </span>
+                  <Icon name="volume_up" size={14} aria-hidden="true" />
                   {t('dash.sound.on')}
                 </span>
               ) : (
@@ -1018,9 +1001,7 @@ function FrontDeskBoard({ user }: { user: User }) {
                   onClick={enableSound}
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#3DDC84]/30 px-3 text-[10px] font-bold text-[#3DDC84] transition hover:bg-[#3DDC84]/10"
                 >
-                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                    volume_off
-                  </span>
+                  <Icon name="volume_off" size={15} aria-hidden="true" />
                   {t('dash.sound.enable')}
                 </button>
               )}
@@ -1037,12 +1018,7 @@ function FrontDeskBoard({ user }: { user: User }) {
               role="status"
               className="mt-5 flex items-start gap-3 rounded-2xl border border-[#3DDC84]/30 bg-[#3DDC84]/10 px-4 py-3"
             >
-              <span
-                className="material-symbols-outlined inline-flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden text-[20px] leading-none text-[#3DDC84]"
-                aria-hidden="true"
-              >
-                notifications
-              </span>
+              <Icon name="notifications" size={20} className="inline-flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden leading-none text-[#3DDC84]" aria-hidden="true" />
               <p className="min-w-0 flex-1 break-words text-[12px] leading-relaxed text-white/80">
                 {t('dash.newBooking.alert', {
                   count: newBookingCount,
@@ -1145,9 +1121,7 @@ function FrontDeskBoard({ user }: { user: User }) {
                   >
                     {t(`dash.stats.${stat.key}`)}
                   </p>
-                  <span className="material-symbols-outlined text-[18px] text-gold" aria-hidden="true">
-                    {stat.icon}
-                  </span>
+                  <Icon name={stat.icon} size={18} className="text-gold" aria-hidden="true" />
                 </div>
                 <p className="mt-2 font-serif text-4xl text-white">{stat.value}</p>
                 <p className={`mt-0.5 text-[10px] ${stat.accent ? 'text-gold/70' : 'text-white/60'}`}>
@@ -1173,9 +1147,7 @@ function FrontDeskBoard({ user }: { user: User }) {
                 disabled={actionMutation.isPending}
                 className="btn-gold btn-sm"
               >
-                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
-                  undo
-                </span>
+                <Icon name="undo" size={17} aria-hidden="true" />
                 <span>{t('dash.undo.button')}</span>
                 <span className="text-[11px] font-bold opacity-70">
                   {t('dash.undo.window', { seconds: undoSecondsLeft })}
@@ -1203,9 +1175,7 @@ function FrontDeskBoard({ user }: { user: User }) {
                     disabled={escalateMutation.isPending || items.length === 0}
                     className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-white/15 px-3.5 text-[11px] font-semibold text-white/70 transition hover:border-gold/40 hover:text-gold disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                      campaign
-                    </span>
+                    <Icon name="campaign" size={16} aria-hidden="true" />
                     <span>
                       {escalateMutation.isPending
                         ? t('dash.escalate.busy')
@@ -1235,9 +1205,7 @@ function FrontDeskBoard({ user }: { user: User }) {
                 </div>
               ) : items.length === 0 ? (
                 <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center">
-                  <span className="material-symbols-outlined text-[32px] text-gold" aria-hidden="true">
-                    task_alt
-                  </span>
+                  <Icon name="task_alt" size={32} className="text-gold" aria-hidden="true" />
                   <h3 className="mt-2 font-serif text-xl text-white">{t('dash.queue.emptyTitle')}</h3>
                   <p className="mx-auto mt-1 max-w-sm text-[12px] leading-relaxed text-white/60">
                     {t('dash.queue.emptyText')}
@@ -1285,9 +1253,7 @@ function FrontDeskBoard({ user }: { user: User }) {
                                 overdue ? 'bg-red-100 text-red-700' : 'bg-gold-soft text-gold-deep'
                               }`}
                             >
-                              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                                timer
-                              </span>
+                              <Icon name="timer" size={14} aria-hidden="true" />
                               {deadlineLabel}
                             </span>
                             {nearTarget ? (
@@ -1345,9 +1311,7 @@ function FrontDeskBoard({ user }: { user: User }) {
                             aria-label={t('dash.queue.callLabel', { name: item.guest_name })}
                             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold text-forest transition hover:bg-forest-50"
                           >
-                            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                              call
-                            </span>
+                            <Icon name="call" size={16} aria-hidden="true" />
                             <span>{t('dash.call')}</span>
                           </a>
                         </div>
@@ -1375,9 +1339,7 @@ function FrontDeskBoard({ user }: { user: User }) {
                     aria-label={t('dash.refresh')}
                     className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-forest-50 text-forest transition hover:bg-forest/10"
                   >
-                    <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
-                      refresh
-                    </span>
+                    <Icon name="refresh" size={17} aria-hidden="true" />
                   </button>
                 </div>
 
@@ -1425,9 +1387,7 @@ function FrontDeskBoard({ user }: { user: User }) {
 
               <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
                 <p className="flex items-start gap-2 text-[11px] leading-relaxed text-white/60">
-                  <span className="material-symbols-outlined text-[16px] text-gold" aria-hidden="true">
-                    verified_user
-                  </span>
+                  <Icon name="verified_user" size={16} className="text-gold" aria-hidden="true" />
                   <span>{t('dash.login.note')}</span>
                 </p>
               </section>
@@ -1438,9 +1398,7 @@ function FrontDeskBoard({ user }: { user: User }) {
           {user.capabilities.export_guest_data ? <ReportsPanel /> : null}
 
           <p className="mt-6 flex items-center justify-center gap-2 text-center text-[10px] text-white/55">
-            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-              lock
-            </span>
+            <Icon name="lock" size={14} aria-hidden="true" />
             <span>{t('dash.footer')}</span>
           </p>
         </div>

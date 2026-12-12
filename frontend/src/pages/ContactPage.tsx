@@ -15,6 +15,7 @@ import { useFormGuard } from '../lib/forms/useFormGuard';
 import { errorMessage } from '../lib/query/errors';
 import { useSendContactMessageMutation } from '../lib/query/hooks';
 import { isValidEmail, isValidKenyanPhone } from '../utils';
+import { Icon } from '../components/icons';
 
 const TOPICS = ['general', 'booking', 'dining', 'conference', 'gym', 'group'];
 
@@ -127,9 +128,7 @@ export function ContactPage() {
                       card.icon === 'chat' ? 'bg-[#1FA855]/10 text-[#1FA855]' : ''
                     }`}
                   >
-                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                      {card.icon}
-                    </span>
+                    <Icon name={card.icon} size={20} aria-hidden="true" />
                   </span>
                   <span>
                     <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-muted">
@@ -250,14 +249,10 @@ export function ContactPage() {
 
                   <button type="submit" disabled={sending} className="btn-gold w-full disabled:cursor-not-allowed disabled:opacity-70">
                     <span>{sending ? t('common.sending') : t('contact.submit')}</span>
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                      arrow_forward
-                    </span>
+                    <Icon name="arrow_forward" size={18} aria-hidden="true" />
                   </button>
                   <p className="flex items-start gap-2 text-[11px] leading-relaxed text-muted">
-                    <span className="material-symbols-outlined text-[15px] text-forest" aria-hidden="true">
-                      schedule
-                    </span>
+                    <Icon name="schedule" size={15} className="text-forest" aria-hidden="true" />
                     <span>{t('contact.response')}</span>
                   </p>
                 </form>
@@ -265,9 +260,7 @@ export function ContactPage() {
             ) : (
               <div role="status">
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-forest-50 text-forest">
-                  <span className="material-symbols-outlined text-[30px]" aria-hidden="true">
-                    check_circle
-                  </span>
+                  <Icon name="check_circle" size={30} aria-hidden="true" />
                 </span>
                 <h2 className="heading-sm mt-4">{t('contact.successTitle')}</h2>
                 <p className="mt-2 text-sm leading-relaxed text-muted">{t('contact.successText')}</p>
@@ -337,17 +330,13 @@ export function ContactPage() {
 
             <div className="rounded-3xl bg-forest p-5 text-white">
               <p className="flex items-center gap-2 text-[12px] font-bold text-gold">
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  directions_car
-                </span>
+                <Icon name="directions_car" size={18} aria-hidden="true" />
                 <span>{t('contact.getting.title')}</span>
               </p>
               <p className="mt-2 text-[12px] leading-relaxed text-white/65">{t('contact.getting.text')}</p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <span className="pill bg-white/10 text-white ring-1 ring-white/15">
-                  <span className="material-symbols-outlined text-[14px] text-gold" aria-hidden="true">
-                    local_parking
-                  </span>
+                  <Icon name="local_parking" size={14} className="text-gold" aria-hidden="true" />
                   <span>{t('contact.parking')}</span>
                 </span>
               </div>

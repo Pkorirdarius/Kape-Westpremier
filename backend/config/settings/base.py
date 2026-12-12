@@ -17,7 +17,10 @@ env = environ.Env(
     SESSION_COOKIE_SECURE=(bool, True),
     CSRF_COOKIE_SECURE=(bool, True),
     CORS_ALLOWED_ORIGINS=(list, []),
+    CORS_ALLOWED_ORIGIN_REGEXES=(list, []),
     CSRF_TRUSTED_ORIGINS=(list, []),
+    SESSION_COOKIE_SAMESITE=(str, ""),
+    CSRF_COOKIE_SAMESITE=(str, ""),
     ALLOW_DEMO_USERS=(bool, False),
     FORM_MIN_SUBMIT_SECONDS=(int, 2),
     THROTTLE_BROWSE=(str, "1200/hour"),
@@ -231,8 +234,6 @@ LOGIN_URL = "/admin/login/"
 LOGIN_REDIRECT_URL = "/"
 
 SESSION_COOKIE_HTTPONLY = True
-SESSION_COOKIE_SAMESITE = "Lax"
-CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_HTTPONLY = False  # the React client reads it for the X-CSRFToken header
 SESSION_COOKIE_AGE = 60 * 60 * 12  # a front desk shift
 
@@ -319,17 +320,30 @@ SPECTACULAR_SETTINGS = {
 # CORS / CSRF
 # ---------------------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
+CORS_ALLOWED_ORIGIN_REGEXES = env("CORS_ALLOWED_ORIGIN_REGEXES")
 CORS_ALLOW_CREDENTIALS = True
 CORS_EXPOSE_HEADERS = ["X-Request-ID"]
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
+
+# A frontend on another site (Vercel -> Render) needs SameSite=None on both the
+# session and CSRF cookies. Same-origin reverse proxies keep the safer Lax value.
+_default_cookie_samesite = (
+    "None" if (CORS_ALLOWED_ORIGINS or CORS_ALLOWED_ORIGIN_REGEXES) else "Lax"
+)
+SESSION_COOKIE_SAMESITE = env("SESSION_COOKIE_SAMESITE") or _default_cookie_samesite
+CSRF_COOKIE_SAMESITE = env("CSRF_COOKIE_SAMESITE") or _default_cookie_samesite
+SESSION_COOKIE_SECURE = env("SESSION_COOKIE_SECURE")
+CSRF_COOKIE_SECURE = env("CSRF_COOKIE_SECURE")
+if SESSION_COOKIE_SAMESITE == "None":
+    # Browsers reject SameSite=None cookies unless they are also Secure.
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 # ---------------------------------------------------------------------------
 # Security headers (production values come from env / prod.py)
 # ---------------------------------------------------------------------------
 SECURE_SSL_REDIRECT = env("SECURE_SSL_REDIRECT")
 SECURE_HSTS_SECONDS = env("SECURE_HSTS_SECONDS")
-SESSION_COOKIE_SECURE = env("SESSION_COOKIE_SECURE")
-CSRF_COOKIE_SECURE = env("CSRF_COOKIE_SECURE")
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"

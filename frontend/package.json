@@ -18,7 +18,7 @@
     "check:brand": "python ../scripts/check_brand.py",
     "check:motion": "node scripts/check_motion.mjs",
     "check:performance": "node scripts/check_performance_budget.mjs",
-    "check": "npm run typecheck && npm run lint && npm test && npm run check:motion && npm run check:brand",
+    "check": "npm run typecheck && npm run lint && npm test -- --run --maxWorkers=2 && npm run check:motion && npm run check:brand",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
@@ -54,6 +54,7 @@
     "@hookform/resolvers": "^7.0.5",
     "@tanstack/react-query": "^5.107.1",
     "framer-motion": "^14.12.0",
+    "lucide-react": "^1.86.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.91.0",

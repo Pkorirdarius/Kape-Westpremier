@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from '../components/icons';
 import { Link } from '../components/LocalizedLink';
 import { usePageMeta } from '../components/Page';
 import { whatsappHref } from '../config/hotel';
@@ -109,9 +110,7 @@ export function FacilitiesPage() {
               className="aspect-[5/4] w-full rounded-[28px] object-cover shadow-lift"
             />
             <span className="pill absolute bottom-4 left-4 bg-cream/95 text-forest">
-              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                groups
-              </span>
+              <Icon name="groups" size={14} />
               <span>{t('facilities.openAll')}</span>
             </span>
           </div>
@@ -137,9 +136,7 @@ export function FacilitiesPage() {
                     {facility.pillIcon === 'dot' ? (
                       <span className="h-1.5 w-1.5 rounded-full bg-[#1FA855]" />
                     ) : (
-                      <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                        {facility.pillIcon}
-                      </span>
+                      <Icon name={facility.pillIcon} size={14} />
                     )}
                     <span>
                       {t(facility.pillKey, {
@@ -155,15 +152,13 @@ export function FacilitiesPage() {
                       <h2 className="heading-sm mt-2">{t(facility.name)}</h2>
                     </div>
                     <span className="icon-tile">
-                      <span className="material-symbols-outlined" aria-hidden="true">
-                        {facility.icon}
-                      </span>
+                      <Icon name={facility.icon} size={24} />
                     </span>
                   </div>
                   <p className="mt-3 text-sm leading-relaxed text-muted">{t(facility.description)}</p>
                   <p className="mt-4 inline-flex items-center gap-2 text-[12px] font-semibold text-forest">
-                    <span className="material-symbols-outlined text-[17px] text-gold-deep" aria-hidden="true">
-                      schedule
+                    <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center text-gold-deep">
+                      <Icon name="schedule" size={17} />
                     </span>
                     <span>{t(facility.hours)}</span>
                   </p>
@@ -173,9 +168,7 @@ export function FacilitiesPage() {
                     </Link>
                     <Link to={facility.secondary.to} className="link-arrow text-[13px]">
                       <span>{t(facility.secondary.label)}</span>
-                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                        arrow_forward
-                      </span>
+                      <Icon name="arrow_forward" size={16} />
                     </Link>
                   </div>
                 </div>
@@ -200,9 +193,7 @@ export function FacilitiesPage() {
                   className="flex items-start gap-3 rounded-2xl bg-white p-4 ring-1 ring-line"
                 >
                   <span className="icon-tile h-10 w-10 rounded-xl">
-                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                      {extra.icon}
-                    </span>
+                    <Icon name={extra.icon} size={20} />
                   </span>
                   <div>
                     <h3 className="text-[13px] font-bold text-forest">{t(extra.title)}</h3>

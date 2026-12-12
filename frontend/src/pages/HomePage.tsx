@@ -5,7 +5,8 @@ import { NewsletterForm } from '../components/NewsletterForm';
 import { usePageMeta } from '../components/Page';
 import { whatsappHref } from '../config/hotel';
 import { useI18n } from '../i18n-context';
-import { ROOMS } from '../types';
+import { ROOMS } from '../types';import { Icon } from '../components/icons';
+
 
 function thumbnailSrc(src: string): string {
   return src.replace(/\.webp$/, '-thumb.webp');
@@ -218,9 +219,7 @@ function Stars({ size = 15, className = '' }: { size?: number; className?: strin
   return (
     <span className={`flex text-gold-deep ${className}`} aria-hidden="true">
       {[0, 1, 2, 3, 4].map((star) => (
-        <span key={star} className="material-symbols-outlined" style={{ fontSize: size }} data-fill="1">
-          star
-        </span>
+        <Icon key={star} name="star" size={size} fill="currentColor" />
       ))}
     </span>
   );
@@ -301,27 +300,13 @@ export function HomePage() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-            <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
-              <GoogleLogo />
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-serif text-xl leading-none">4.8</span>
-                  <Stars size={15} className="text-gold" />
-                </div>
-                <p className="mt-1 text-[11px] text-white/65">{t('home.hero.ratingLabel')}</p>
-              </div>
-            </div>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-white/75">
               <span className="inline-flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[18px] text-gold" aria-hidden="true">
-                  schedule
-                </span>
+                <Icon name="schedule" size={18} className="text-gold" aria-hidden="true" />
                 <span>{t('home.hero.frontDesk')}</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[18px] text-gold" aria-hidden="true">
-                  local_parking
-                </span>
+                <Icon name="local_parking" size={18} className="text-gold" aria-hidden="true" />
                 <span>{t('home.hero.parking')}</span>
               </span>
             </div>
@@ -378,9 +363,7 @@ export function HomePage() {
             {WHY_CARDS.map((card) => (
               <article key={card.title} className="card-flat flex flex-col gap-4 p-6">
                 <span className="icon-tile">
-                  <span className="material-symbols-outlined text-[24px]" aria-hidden="true">
-                    {card.icon}
-                  </span>
+                  <Icon name={card.icon} size={24} aria-hidden="true" />
                 </span>
                 <div>
                   <h3 className="heading-sm text-[1.45rem]">{t(card.title)}</h3>
@@ -391,9 +374,7 @@ export function HomePage() {
           </div>
 
           <p className="mt-6 flex items-start gap-2 rounded-2xl bg-gold-pale px-4 py-3 text-[13px] font-medium text-gold-deep">
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              local_bar
-            </span>
+            <Icon name="local_bar" size={18} aria-hidden="true" />
             <span>{t('home.why.note')}</span>
           </p>
         </div>
@@ -409,9 +390,7 @@ export function HomePage() {
             </div>
             <Link to="/rooms" className="link-arrow shrink-0">
               <span>{t('home.rooms.link')}</span>
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                arrow_forward
-              </span>
+              <Icon name="arrow_forward" size={18} aria-hidden="true" />
             </Link>
           </div>
 
@@ -434,9 +413,7 @@ export function HomePage() {
                       />
                       {badge ? (
                         <span className={`pill absolute left-4 top-4 ${badge.pill}`}>
-                          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                            {badge.icon}
-                          </span>
+                          <Icon name={badge.icon} size={14} aria-hidden="true" />
                           <span>{t(badge.text)}</span>
                         </span>
                       ) : null}
@@ -453,15 +430,11 @@ export function HomePage() {
                       </p>
                       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[12px] font-semibold text-forest">
                         <span className="inline-flex items-center gap-1.5">
-                          <span className="material-symbols-outlined text-[16px] text-gold-deep" aria-hidden="true">
-                            meeting_room
-                          </span>
+                          <Icon name="meeting_room" size={16} className="text-gold-deep" aria-hidden="true" />
                           <span>{t(room.bedKey)}</span>
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                          <span className="material-symbols-outlined text-[16px] text-gold-deep" aria-hidden="true">
-                            group
-                          </span>
+                          <Icon name="group" size={16} className="text-gold-deep" aria-hidden="true" />
                           <span>{t(`room.sleeps${room.sleeps}`)}</span>
                         </span>
                       </div>
@@ -470,19 +443,12 @@ export function HomePage() {
                       </p>
                       <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
                         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gold-deep">
-                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                            event_available
-                          </span>
+                          <Icon name="event_available" size={15} aria-hidden="true" />
                           <span>{t('common.freeCancellation')}</span>
                         </span>
                         <span className="inline-flex items-center gap-1 text-[13px] font-bold text-forest">
                           <span>{t('common.viewRooms')}</span>
-                          <span
-                            className="material-symbols-outlined text-[17px] transition group-hover:translate-x-0.5"
-                            aria-hidden="true"
-                          >
-                            arrow_forward
-                          </span>
+                          <Icon name="arrow_forward" size={17} className="transition group-hover:translate-x-0.5" aria-hidden="true" />
                         </span>
                       </div>
                     </div>
@@ -504,9 +470,7 @@ export function HomePage() {
             </div>
             <Link to="/facilities" className="link-arrow shrink-0">
               <span>{t('nav.facilities')}</span>
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                arrow_forward
-              </span>
+              <Icon name="arrow_forward" size={18} aria-hidden="true" />
             </Link>
           </div>
 
@@ -525,17 +489,13 @@ export function HomePage() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-forest-dark via-forest-dark/20 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 p-5 text-white">
-                  <span className="material-symbols-outlined text-[22px] text-gold" aria-hidden="true">
-                    {facility.icon}
-                  </span>
+                  <Icon name={facility.icon} size={22} className="text-gold" aria-hidden="true" />
                   <h3 className="mt-2 font-serif text-2xl">{t(facility.name)}</h3>
                   <p className="mt-1 text-[12px] leading-relaxed text-white/70">
                     {t(facility.description)}
                   </p>
                   <p className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold text-gold">
-                    <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                      schedule
-                    </span>
+                    <Icon name="schedule" size={14} aria-hidden="true" />
                     <span>{t(facility.hours)}</span>
                   </p>
                 </div>
@@ -565,9 +525,7 @@ export function HomePage() {
                 className="flex h-12 w-12 items-center justify-center rounded-full border border-white/20 text-white transition hover:bg-white/10 disabled:opacity-30"
                 aria-label={t('offers.prev')}
               >
-                <span className="material-symbols-outlined" aria-hidden="true">
-                  arrow_back
-                </span>
+                <Icon name="arrow_back" size={20} aria-hidden="true" />
               </button>
               <button
                 ref={nextRef}
@@ -576,9 +534,7 @@ export function HomePage() {
                 className="flex h-12 w-12 items-center justify-center rounded-full border border-white/20 text-white transition hover:bg-white/10 disabled:opacity-30"
                 aria-label={t('offers.next')}
               >
-                <span className="material-symbols-outlined" aria-hidden="true">
-                  arrow_forward
-                </span>
+                <Icon name="arrow_forward" size={20} aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -626,30 +582,18 @@ export function HomePage() {
               <h2 className="heading mt-4">{t('home.reviews.title')}</h2>
 
               <div className="card-flat mt-8 inline-flex flex-col gap-3 p-5">
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3">
                   <GoogleLogo />
-                  <div>
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-serif text-4xl leading-none text-forest-dark">
-                        {t('home.reviews.rating')}
-                      </span>
-                      <span className="text-sm font-semibold text-muted">/ 5</span>
-                    </div>
-                    <Stars size={17} className="mt-1" />
-                  </div>
+                  <a
+                    href="https://www.google.com/search?q=West+Premier+Hotel+Westlands+Kapenguria+reviews"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="link-arrow text-[13px]"
+                  >
+                    <span>{t('home.reviews.link')}</span>
+                    <Icon name="open_in_new" size={16} aria-hidden="true" />
+                  </a>
                 </div>
-                <p className="text-[13px] font-semibold text-muted">{t('home.reviews.count')}</p>
-                <a
-                  href="https://www.google.com/search?q=West+Premier+Hotel+Westlands+Kapenguria+reviews"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="link-arrow text-[13px]"
-                >
-                  <span>{t('home.reviews.link')}</span>
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    open_in_new
-                  </span>
-                </a>
               </div>
             </div>
 
@@ -664,9 +608,7 @@ export function HomePage() {
                     <p className="text-[13px] font-bold text-forest">{t(review.name)}</p>
                     <p className="mt-0.5 text-[11px] text-muted">{t(review.role)}</p>
                     <p className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
-                      <span className="material-symbols-outlined text-[13px] text-forest" aria-hidden="true">
-                        verified
-                      </span>
+                      <Icon name="verified" size={13} className="text-forest" aria-hidden="true" />
                       <span>{t('home.reviews.verified')}</span>
                     </p>
                   </figcaption>
@@ -691,9 +633,7 @@ export function HomePage() {
                 {t('newsletter.text')}
               </p>
               <p className="mt-6 inline-flex items-center gap-2 text-[12px] text-white/50">
-                <span className="material-symbols-outlined text-[17px] text-gold" aria-hidden="true">
-                  mark_email_unread
-                </span>
+                <Icon name="mark_email_unread" size={17} className="text-gold" aria-hidden="true" />
                 <span>{t('newsletter.privacy')}</span>
               </p>
             </div>
@@ -719,9 +659,7 @@ export function HomePage() {
                 rel="noopener noreferrer"
                 className="btn-primary btn-sm"
               >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  chat
-                </span>
+                <Icon name="chat" size={18} aria-hidden="true" />
                 <span>{t('common.whatsapp')}</span>
               </a>
             </div>

@@ -19,9 +19,12 @@ must stay true. It is not a substitute for a penetration test before launch.
 
 - Superusers bypass role checks. Keep the superuser count minimal and use named
   staff accounts; never share logins.
-- Sessions last 12 hours (one front desk shift). Cookies are `HttpOnly` and
-  `SameSite=Lax`. The CSRF cookie is intentionally readable by JavaScript so the
-  React client can send `X-CSRFToken`; it is not a session secret.
+- Sessions last 12 hours (one front desk shift). Session cookies are `HttpOnly`;
+  cookies default to `SameSite=Lax` for same-origin deployments. When the front
+  desk is on Vercel and the API on Render, both the session and CSRF cookies use
+  `SameSite=None` plus `Secure` so the browser sends them cross-site. The CSRF
+  cookie is intentionally readable by JavaScript so the React client can send
+  `X-CSRFToken`; it is not a session secret.
 - Staff endpoints require both an authenticated session and the role permission.
   The frontend hides actions the API would reject, but the API is the boundary.
 - Login is throttled (`login: 10/min`) and passwords are validated with Django's

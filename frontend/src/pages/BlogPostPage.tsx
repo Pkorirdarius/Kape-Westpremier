@@ -4,6 +4,7 @@ import { Link } from '../components/LocalizedLink';
 import { usePageMeta } from '../components/Page';
 import { useI18n } from '../i18n-context';
 import { usePost } from '../lib/query/hooks';
+import { Icon } from '../components/icons';
 
 export function BlogPostPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -59,9 +60,7 @@ export function BlogPostPage() {
 
             {post.needs_confirmation ? (
               <p className="mt-4 inline-flex items-start gap-2 rounded-xl bg-gold-soft px-3 py-2 text-[12px] font-semibold text-gold-deep">
-                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
-                  edit_note
-                </span>
+                <Icon name="edit_note" size={17} aria-hidden="true" />
                 <span>{t('blog.draft')}</span>
               </p>
             ) : null}

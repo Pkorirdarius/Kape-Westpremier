@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from '../components/LocalizedLink';
 import { usePageMeta } from '../components/Page';
 import { useI18n } from '../i18n-context';
+import { Icon } from '../components/icons';
 
 type Category = 'offers' | 'dining' | 'meetings' | 'journal';
 
@@ -182,15 +183,11 @@ export function OffersPage() {
             <p className="mt-4 font-serif text-2xl text-forest-dark">{t('offer.longStay.price')}</p>
             <div className="mt-2 flex flex-wrap gap-3 text-[11px] font-semibold text-muted">
               <span className="inline-flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[15px] text-gold-deep" aria-hidden="true">
-                  calendar_month
-                </span>
+                <Icon name="calendar_month" size={15} className="text-gold-deep" aria-hidden="true" />
                 <span>{t('offers.minNights')}</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[15px] text-gold-deep" aria-hidden="true">
-                  cancel
-                </span>
+                <Icon name="cancel" size={15} className="text-gold-deep" aria-hidden="true" />
                 <span>{t('common.freeCancellation')}</span>
               </span>
             </div>
@@ -295,9 +292,7 @@ export function OffersPage() {
 
         {visible.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-line bg-white p-10 text-center">
-            <span className="material-symbols-outlined text-[34px] text-muted" aria-hidden="true">
-              auto_stories
-            </span>
+            <Icon name="auto_stories" size={34} className="text-muted" aria-hidden="true" />
             <p className="mt-2 text-sm font-semibold text-muted">{t('offers.filterEmpty')}</p>
           </div>
         ) : null}
@@ -334,9 +329,7 @@ export function OffersPage() {
                 className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-cream/90 text-forest shadow-soft transition hover:bg-white"
                 aria-label={t('common.close')}
               >
-                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                  close
-                </span>
+                <Icon name="close" size={20} aria-hidden="true" />
               </button>
               <span className="pill absolute bottom-3 left-3 bg-gold text-forest-dark">{t(active.tagKey)}</span>
             </div>

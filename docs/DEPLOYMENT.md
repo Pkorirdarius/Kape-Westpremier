@@ -46,6 +46,9 @@ SECURE_SSL_REDIRECT=true
 SECURE_HSTS_SECONDS=31536000
 CORS_ALLOWED_ORIGINS=https://www.example.com
 CSRF_TRUSTED_ORIGINS=https://www.example.com,https://api.example.com
+# Set both to None when the frontend and API are on different sites.
+SESSION_COOKIE_SAMESITE=None
+CSRF_COOKIE_SAMESITE=None
 ```
 
 Production settings (`config/settings/prod.py`) enforce:

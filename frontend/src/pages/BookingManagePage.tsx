@@ -18,6 +18,7 @@ import {
   fieldErrorKeys,
   normaliseKenyanPhone,
 } from '../lib/validation';
+import { Icon } from '../components/icons';
 
 interface LookupForm {
   reference: string;
@@ -257,9 +258,7 @@ export function BookingManagePage() {
                 </div>
 
                 <p className="mt-3 inline-flex items-start gap-2 rounded-xl bg-sand/60 px-3 py-2 text-[11px] leading-relaxed text-muted">
-                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                    info
-                  </span>
+                  <Icon name="info" size={15} aria-hidden="true" />
                   <span>{t('manage.contactHint')}</span>
                 </p>
 
@@ -272,9 +271,7 @@ export function BookingManagePage() {
                     <span>
                       {bookingQuery.isFetching ? t('manage.searching') : t('manage.submit')}
                     </span>
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                      search
-                    </span>
+                    <Icon name="search" size={18} aria-hidden="true" />
                   </button>
                   {booking ? (
                     <button type="button" className="btn-ghost btn-sm" onClick={resetLookup}>
@@ -300,9 +297,7 @@ export function BookingManagePage() {
                 role="alert"
                 className="flex items-start gap-2 rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
               >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  error
-                </span>
+                <Icon name="error" size={18} aria-hidden="true" />
                 <span>{lookupMessage}</span>
               </div>
             ) : null}
@@ -371,9 +366,7 @@ export function BookingManagePage() {
                         : 'bg-sand text-muted'
                     }`}
                   >
-                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                      event_available
-                    </span>
+                    <Icon name="event_available" size={16} aria-hidden="true" />
                     <span>
                       {t(
                         canCancel
@@ -477,12 +470,7 @@ export function BookingManagePage() {
                 {['manage.helpReview', 'manage.helpPayment', 'manage.helpCancel'].map(
                   (key) => (
                     <li key={key} className="flex gap-2.5">
-                      <span
-                        className="material-symbols-outlined text-[17px] text-gold-deep"
-                        aria-hidden="true"
-                      >
-                        check
-                      </span>
+                      <Icon name="check" size={17} className="text-gold-deep" aria-hidden="true" />
                       <span>{t(key)}</span>
                     </li>
                   ),
@@ -499,18 +487,14 @@ export function BookingManagePage() {
                 href={HOTEL.contact.phoneHref}
                 className="mt-4 inline-flex items-center gap-2 text-[13px] font-semibold text-gold"
               >
-                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
-                  call
-                </span>
+                <Icon name="call" size={17} aria-hidden="true" />
                 {HOTEL.contact.phoneDisplay}
               </a>
               <a
                 href={`mailto:${HOTEL.contact.email}`}
                 className="mt-2 flex items-center gap-2 break-all text-[12px] text-white/70 transition hover:text-gold"
               >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  mail
-                </span>
+                <Icon name="mail" size={16} aria-hidden="true" />
                 {HOTEL.contact.email}
               </a>
             </div>

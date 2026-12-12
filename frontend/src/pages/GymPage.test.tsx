@@ -179,9 +179,11 @@ describe('GymPage', () => {
     await user.type(screen.getByLabelText('Phone number'), '0712 345 678');
     await user.click(screen.getByRole('button', { name: 'Reserve day pass' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    const messages = await screen.findAllByText(
       'The gym is closed on this date.',
+      {},
+      { timeout: 3000 },
     );
-    expect(screen.getAllByText('The gym is closed on this date.').length).toBeGreaterThan(0);
+    expect(messages.some((node) => node.getAttribute('role') === 'alert')).toBe(true);
   });
 });

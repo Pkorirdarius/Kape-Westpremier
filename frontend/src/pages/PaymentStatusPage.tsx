@@ -15,7 +15,8 @@ import {
   bookingLookupSchema,
   fieldErrorKeys,
   normaliseKenyanPhone,
-} from '../lib/validation';
+} from '../lib/validation';import { Icon } from '../components/icons';
+
 
 type Outcome =
   | 'pending'
@@ -391,9 +392,7 @@ export function PaymentStatusPage({ intent }: PaymentStatusPageProps) {
                     </div>
                   </div>
                   <p className="mt-3 inline-flex items-start gap-2 rounded-xl bg-sand/60 px-3 py-2 text-[11px] leading-relaxed text-muted">
-                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                      lock
-                    </span>
+                    <Icon name="lock" size={15} aria-hidden="true" />
                     <span>{t('payment.check.contactHint')}</span>
                   </p>
                   <button type="submit" className="btn-primary mt-6" disabled={checking}>

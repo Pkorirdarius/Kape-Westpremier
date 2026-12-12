@@ -18,6 +18,7 @@ import {
   normaliseKenyanPhone,
 } from '../lib/validation';
 import { todayISO } from '../utils';
+import { Icon } from '../components/icons';
 
 const EQUIPMENT = [
   { key: 'cardio', icon: 'directions_run' },
@@ -159,9 +160,7 @@ export function GymPage() {
             <div className="mt-7 flex flex-wrap gap-3">
               <button type="button" className="btn-gold" onClick={openDialog}>
                 <span>{t('gym.bookDayPass')}</span>
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  arrow_forward
-                </span>
+                <Icon name="arrow_forward" size={18} aria-hidden="true" />
               </button>
               <a href="#membership" className="btn-light">
                 {t('gym.viewMembership')}
@@ -174,9 +173,7 @@ export function GymPage() {
                 { icon: 'fitness_center', key: 'gym.dayFrom' },
               ].map((item) => (
                 <span key={item.key} className="pill bg-white/10 text-white ring-1 ring-white/15">
-                  <span className="material-symbols-outlined text-[14px] text-gold" aria-hidden="true">
-                    {item.icon}
-                  </span>
+                  <Icon name={item.icon} size={14} className="text-gold" aria-hidden="true" />
                   <span>
                     {item.key === 'gym.dayFrom'
                       ? t('gym.dayFromValue', { price: priceLabel })
@@ -200,9 +197,7 @@ export function GymPage() {
           {EQUIPMENT.map((item) => (
             <div key={item.key} className="flex items-start gap-3">
               <span className="icon-tile h-10 w-10 rounded-xl bg-white">
-                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                  {item.icon}
-                </span>
+                <Icon name={item.icon} size={20} aria-hidden="true" />
               </span>
               <div>
                 <p className="text-[13px] font-bold text-forest">{t(`gym.equipment.${item.key}`)}</p>
@@ -248,9 +243,7 @@ export function GymPage() {
               <ul className="mt-4 space-y-2 text-[12px] text-ink">
                 {plan.includes.map((item) => (
                   <li key={item} className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[16px] text-forest" aria-hidden="true">
-                      check
-                    </span>
+                    <Icon name="check" size={16} className="text-forest" aria-hidden="true" />
                     <span>{t(`plan.include.${item}`)}</span>
                   </li>
                 ))}
@@ -273,15 +266,11 @@ export function GymPage() {
 
         <div className="mt-5 flex flex-col gap-2">
           <p className="flex items-center gap-2 text-[12px] text-muted">
-            <span className="material-symbols-outlined text-[17px] text-gold-deep" aria-hidden="true">
-              badge
-            </span>
+            <Icon name="badge" size={17} className="text-gold-deep" aria-hidden="true" />
             <span>{t('gym.corporate')}</span>
           </p>
           <p className="flex items-center gap-2 text-[11px] text-muted">
-            <span className="material-symbols-outlined text-[16px] text-gold-deep" aria-hidden="true">
-              info
-            </span>
+            <Icon name="info" size={16} className="text-gold-deep" aria-hidden="true" />
             <span>{t('gym.pricesPending')}</span>
           </p>
         </div>
@@ -306,9 +295,7 @@ export function GymPage() {
               ))}
             </dl>
             <p className="mt-5 flex items-start gap-2 text-[11px] leading-relaxed text-muted">
-              <span className="material-symbols-outlined text-[16px] text-gold-deep" aria-hidden="true">
-                info
-              </span>
+              <Icon name="info" size={16} className="text-gold-deep" aria-hidden="true" />
               <span>{t('gym.hours.note')}</span>
             </p>
           </div>
@@ -321,9 +308,7 @@ export function GymPage() {
               {CLASSES.map((item) => (
                 <div key={item.key} className="flex items-center gap-3 rounded-2xl bg-cream p-3">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-forest-50 text-forest">
-                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                      {item.icon}
-                    </span>
+                    <Icon name={item.icon} size={20} aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
                     <p className="text-[13px] font-bold text-forest">{t(`class.${item.key}`)}</p>
@@ -334,9 +319,7 @@ export function GymPage() {
             </div>
             <Link to="/contact?topic=classes" className="link-arrow mt-5 text-[13px]">
               <span>{t('gym.classes.cta')}</span>
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                arrow_forward
-              </span>
+              <Icon name="arrow_forward" size={16} aria-hidden="true" />
             </Link>
           </div>
         </div>
@@ -360,18 +343,14 @@ export function GymPage() {
             className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white text-forest transition hover:border-forest/30"
             aria-label={t('common.close')}
           >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-              close
-            </span>
+            <Icon name="close" size={20} aria-hidden="true" />
           </button>
         </div>
 
         {created ? (
           <div className="p-5" role="status">
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-forest-50 text-forest">
-              <span className="material-symbols-outlined text-[30px]" aria-hidden="true">
-                check_circle
-              </span>
+              <Icon name="check_circle" size={30} aria-hidden="true" />
             </span>
             <h3 className="heading-sm mt-4">{t('gym.dialog.successTitle')}</h3>
             <p className="mt-2 text-sm leading-relaxed text-muted">{t('gym.dialog.successText')}</p>
@@ -468,14 +447,10 @@ export function GymPage() {
               className="btn-gold w-full disabled:cursor-not-allowed disabled:opacity-70"
             >
               <span>{createDayPass.isPending ? t('common.sending') : t('gym.dialog.submit')}</span>
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                arrow_forward
-              </span>
+              <Icon name="arrow_forward" size={18} aria-hidden="true" />
             </button>
             <p className="flex items-start gap-2 text-[11px] leading-relaxed text-muted">
-              <span className="material-symbols-outlined text-[15px] text-forest" aria-hidden="true">
-                payments
-              </span>
+              <Icon name="payments" size={15} className="text-forest" aria-hidden="true" />
               <span>{t('gym.dialog.noteValue', { price: priceLabel })}</span>
             </p>
           </form>

@@ -1,3 +1,5 @@
+import type { AmenityKey } from './components/icons';
+
 export type Language = 'en' | 'sw';
 
 export interface LanguageChangeDetail {
@@ -25,6 +27,8 @@ export interface RoomType {
   fromPrice: number;
   sleeps: number;
   bedKey: string;
+  /** Canonical amenity icon used beside the bed type. */
+  bedIcon: AmenityKey;
   image: string;
   bestForKey: string;
 }
@@ -37,7 +41,8 @@ export const ROOMS: RoomType[] = [
     fromPrice: 7000,
     sleeps: 2,
     bedKey: 'room.superior.bed',
-    image: '/images/room-standard.webp',
+    bedIcon: 'kingBed',
+    image: '/images/room-superior-3.webp',
     bestForKey: 'room.superior.bestFor',
   },
   {
@@ -47,7 +52,8 @@ export const ROOMS: RoomType[] = [
     fromPrice: 7000,
     sleeps: 2,
     bedKey: 'room.deluxe.bed',
-    image: '/images/room-deluxe.webp',
+    bedIcon: 'queenBed',
+    image: '/images/room-deluxe-2.webp',
     bestForKey: 'room.deluxe.bestFor',
   },
   {
@@ -57,6 +63,7 @@ export const ROOMS: RoomType[] = [
     fromPrice: 7000,
     sleeps: 2,
     bedKey: 'room.twin.bed',
+    bedIcon: 'singleBeds',
     image: '/images/room-gallery-3.webp',
     bestForKey: 'room.twin.bestFor',
   },
@@ -67,6 +74,7 @@ export const ROOMS: RoomType[] = [
     fromPrice: 10000,
     sleeps: 2,
     bedKey: 'room.ensuite.bed',
+    bedIcon: 'kingBed',
     image: '/images/room-mara.webp',
     bestForKey: 'room.ensuite.bestFor',
   },

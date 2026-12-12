@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Icon } from './icons';
 import { useI18n } from '../i18n-context';
 import { useFormGuard } from '../lib/forms/useFormGuard';
 import { errorMessage } from '../lib/query/errors';
@@ -94,9 +95,7 @@ export function NewsletterForm({ showSuccess = true }: NewsletterFormProps) {
           className="mt-4 flex items-center gap-2 rounded-xl bg-white/10 px-4 py-3 text-[13px] font-semibold text-gold"
           role="status"
         >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-            check_circle
-          </span>
+          <Icon name="check_circle" size={18} />
           {t('newsletter.success')}
         </p>
       ) : null}

@@ -30,6 +30,10 @@ SESSION_COOKIE_SECURE = env.bool(  # noqa: F405
     "SESSION_COOKIE_SECURE", default=False
 )
 CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=False)  # noqa: F405
+if SESSION_COOKIE_SAMESITE == "None" or CSRF_COOKIE_SAMESITE == "None":  # noqa: F405
+    # Render serves the frontend from Vercel, so browsers require Secure cookies.
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # The staging nginx container appends the client address; Django must trust one

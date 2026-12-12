@@ -4,6 +4,7 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
 
 import { useI18n } from '../i18n-context';
 import { canRegisterFrontDeskPwa } from './sw-config';
+import { Icon } from '../components/icons';
 
 export interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -90,9 +91,7 @@ export function FrontDeskPwaControls() {
           onClick={() => void install()}
           className="fixed bottom-4 right-4 z-40 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-gold px-5 text-[12px] font-bold uppercase tracking-[0.08em] text-forest-dark shadow-lift transition hover:bg-white"
         >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-            install_app
-          </span>
+          <Icon name="install_app" size={18} aria-hidden="true" />
           {t('pwa.install')}
         </button>
       ) : null}
@@ -129,9 +128,7 @@ export function FrontDeskPwaControls() {
           className="fixed inset-0 z-[60] flex items-center justify-center bg-[#071a14] px-4"
         >
           <div className="w-full max-w-md text-center">
-            <span className="material-symbols-outlined text-4xl text-gold" aria-hidden="true">
-              wifi_off
-            </span>
+            <Icon name="wifi_off" size={20} className="text-4xl text-gold" aria-hidden="true" />
             <h2 className="mt-4 font-serif text-3xl text-white">{t('pwa.offline.title')}</h2>
             <p className="mt-3 text-[13px] leading-relaxed text-white/65">
               {t('pwa.offline.body')}

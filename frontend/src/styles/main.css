@@ -22,24 +22,6 @@
   src: url('/fonts/plus-jakarta-sans-latin.woff2') format('woff2');
 }
 
-@font-face {
-  font-family: 'Material Symbols Outlined';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/fonts/material-icons-outlined.woff2') format('woff2');
-  unicode-range: U+20, U+5f, U+61-79;
-}
-
-@font-face {
-  font-family: 'Material Symbols Outlined Filled';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/fonts/material-icons-filled.woff2') format('woff2');
-  unicode-range: U+61, U+72-74;
-}
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -213,6 +195,13 @@
     @apply flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-forest-50 text-forest;
   }
 
+  /* Keeps amenity text clear of the icon at every breakpoint. The width is
+     fixed and the SVG is centred so a long translated label can never push
+     into the next column or overlap the icon. */
+  .amenity-icon-box {
+    @apply flex h-[22px] w-[22px] shrink-0 items-center justify-center text-gold-deep;
+  }
+
   .link-arrow {
     @apply inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-forest transition hover:text-gold-deep;
   }
@@ -252,29 +241,6 @@
       linear-gradient(to bottom, rgba(11, 59, 46, 0.05) 1px, transparent 1px);
     background-size: 42px 42px;
   }
-}
-
-.material-symbols-outlined {
-  font-family: 'Material Symbols Outlined';
-  font-style: normal;
-  font-weight: 400;
-  font-size: 24px;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  display: inline-block;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  font-feature-settings: 'liga';
-  -webkit-font-feature-settings: 'liga';
-  -webkit-font-smoothing: antialiased;
-  vertical-align: middle;
-}
-
-.material-symbols-outlined[data-fill='1'] {
-  font-family: 'Material Symbols Outlined Filled';
-  font-weight: 500;
 }
 
 html[lang='sw'] .lang-en,

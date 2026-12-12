@@ -20,6 +20,7 @@ import {
   tableBookingSchema,
 } from '../lib/validation';
 import { addDaysISO, todayISO } from '../utils';
+import { Icon } from '../components/icons';
 
 type Venue = 'restaurant' | 'coffee';
 
@@ -269,15 +270,11 @@ export function DiningPage() {
             <p className="lede mt-5 max-w-xl">{t('dining.text')}</p>
             <div className="mt-7 flex flex-wrap gap-2">
               <span className="pill bg-white text-forest ring-1 ring-line">
-                <span className="material-symbols-outlined text-[14px] text-gold-deep" aria-hidden="true">
-                  wb_sunny
-                </span>
+                <Icon name="wb_sunny" size={14} className="text-gold-deep" aria-hidden="true" />
                 <span>{t('dining.breakfast')}</span>
               </span>
               <span className="pill bg-white text-forest ring-1 ring-line">
-                <span className="material-symbols-outlined text-[14px] text-gold-deep" aria-hidden="true">
-                  restaurant
-                </span>
+                <Icon name="restaurant" size={14} className="text-gold-deep" aria-hidden="true" />
                 <span>{t('dining.walkins')}</span>
               </span>
             </div>
@@ -331,15 +328,11 @@ export function DiningPage() {
                   <h2 className="heading-sm mt-2">{t(active.labelKey)}</h2>
                   <p className="mt-2 text-sm leading-relaxed text-muted">{t(`facility.${venue}.description`)}</p>
                   <p className="mt-4 inline-flex items-center gap-2 text-[12px] font-semibold text-forest">
-                    <span className="material-symbols-outlined text-[17px] text-gold-deep" aria-hidden="true">
-                      schedule
-                    </span>
+                    <Icon name="schedule" size={17} className="text-gold-deep" aria-hidden="true" />
                     <span>{t(active.hours)}</span>
                   </p>
                   <p className="mt-2 inline-flex items-center gap-2 text-[12px] text-muted">
-                    <span className="material-symbols-outlined text-[17px] text-gold-deep" aria-hidden="true">
-                      call
-                    </span>
+                    <Icon name="call" size={17} className="text-gold-deep" aria-hidden="true" />
                     {HOTEL.contact.phoneDisplay} · {active.ext}
                   </p>
                 </div>
@@ -364,15 +357,11 @@ export function DiningPage() {
                   ))}
                 </div>
                 <p className="mt-3 flex items-start gap-2 rounded-xl bg-forest-50 px-3 py-2 text-[11px] font-semibold text-forest">
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    info
-                  </span>
+                  <Icon name="info" size={16} aria-hidden="true" />
                   <span>{t('common.pricesPending')}</span>
                 </p>
                 <p className="mt-3 flex items-center gap-2 rounded-xl bg-forest-50 px-3 py-2 text-[11px] font-semibold text-forest">
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    {active.noteIcon}
-                  </span>
+                  <Icon name={active.noteIcon} size={16} aria-hidden="true" />
                   <span>{t(active.note)}</span>
                 </p>
               </div>
@@ -387,21 +376,15 @@ export function DiningPage() {
                 <p className="mt-2 text-sm leading-relaxed text-muted">{t('dining.coffeeText')}</p>
                 <div className="mt-5 grid gap-3 rounded-2xl bg-forest-50 p-4 text-[12px] font-semibold text-forest">
                   <p className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[17px] text-gold-deep" aria-hidden="true">
-                      schedule
-                    </span>
+                    <Icon name="schedule" size={17} className="text-gold-deep" aria-hidden="true" />
                     <span>{t('facility.coffee.hours')}</span>
                   </p>
                   <p className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[17px] text-gold-deep" aria-hidden="true">
-                      directions_walk
-                    </span>
+                    <Icon name="directions_walk" size={17} className="text-gold-deep" aria-hidden="true" />
                     <span>{t('dining.coffeeWalkIn')}</span>
                   </p>
                   <p className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[17px] text-gold-deep" aria-hidden="true">
-                      call
-                    </span>
+                    <Icon name="call" size={17} className="text-gold-deep" aria-hidden="true" />
                     <span>{HOTEL.contact.phoneDisplay} · ext. 3</span>
                   </p>
                 </div>
@@ -593,14 +576,10 @@ export function DiningPage() {
                     className="btn-gold w-full disabled:cursor-not-allowed disabled:opacity-70"
                   >
                     <span>{createTableBooking.isPending ? t('common.sending') : t('dining.submit')}</span>
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                      arrow_forward
-                    </span>
+                    <Icon name="arrow_forward" size={18} aria-hidden="true" />
                   </button>
                   <p className="flex items-start gap-2 text-[11px] leading-relaxed text-muted">
-                    <span className="material-symbols-outlined text-[15px] text-forest" aria-hidden="true">
-                      sms
-                    </span>
+                    <Icon name="sms" size={15} className="text-forest" aria-hidden="true" />
                     <span>{t('dining.sms')}</span>
                   </p>
                 </form>
@@ -608,9 +587,7 @@ export function DiningPage() {
             ) : (
               <div role="status">
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-forest-50 text-forest">
-                  <span className="material-symbols-outlined text-[30px]" aria-hidden="true">
-                    check_circle
-                  </span>
+                  <Icon name="check_circle" size={30} aria-hidden="true" />
                 </span>
                 <h2 className="heading-sm mt-4">{t('dining.successTitle')}</h2>
                 <p className="mt-2 text-sm leading-relaxed text-muted">{t('dining.successText')}</p>

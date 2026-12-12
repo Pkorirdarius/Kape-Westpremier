@@ -1,3 +1,4 @@
+import { Icon } from './icons';
 import { Link } from './LocalizedLink';
 import { HOTEL, addressText, mapLink, whatsappHref, type SocialLink } from '../config/hotel';
 import { useI18n } from '../i18n-context';
@@ -147,23 +148,23 @@ export function Footer() {
             </p>
             <ul className="mt-4 space-y-3 text-sm">
               <li className="flex gap-2.5">
-                <span className="material-symbols-outlined text-[18px] text-gold">location_on</span>
+                <span className="shrink-0 text-gold"><Icon name="location_on" size={18} /></span>
                 <span>{addressText(HOTEL)}</span>
               </li>
               <li className="flex gap-2.5">
-                <span className="material-symbols-outlined text-[18px] text-gold">call</span>
+                <span className="shrink-0 text-gold"><Icon name="call" size={18} /></span>
                 <a className="transition hover:text-gold" href={HOTEL.contact.phoneHref}>
                   {HOTEL.contact.phoneDisplay}
                 </a>
               </li>
               <li className="flex gap-2.5">
-                <span className="material-symbols-outlined text-[18px] text-gold">mail</span>
+                <span className="shrink-0 text-gold"><Icon name="mail" size={18} /></span>
                 <a className="transition hover:text-gold" href={`mailto:${HOTEL.contact.email}`}>
                   {HOTEL.contact.email}
                 </a>
               </li>
               <li className="flex gap-2.5">
-                <span className="material-symbols-outlined text-[18px] text-gold">schedule</span>
+                <span className="shrink-0 text-gold"><Icon name="schedule" size={18} /></span>
                 <span>{t('footer.hoursValue')}</span>
               </li>
             </ul>
@@ -198,7 +199,7 @@ export function Footer() {
                 {t('footer.staff')}
               </Link>
               <span className="inline-flex items-center gap-1.5 text-white/50">
-                <span className="material-symbols-outlined text-[14px] text-gold">verified_user</span>
+                <span className="text-gold"><Icon name="verified_user" size={14} /></span>
                 {t('footer.secure')}
               </span>
             </div>
