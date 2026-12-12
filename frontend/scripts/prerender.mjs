@@ -70,8 +70,18 @@ function decodeEntities(value) {
  * stripped before decoding and any remaining angle brackets are dropped, so
  * the result can never contain markup.
  */
+function stripTagsSafely(value) {
+  let previous;
+  let current = value;
+  do {
+    previous = current;
+    current = current.replace(/<[^>]*>/g, '');
+  } while (current !== previous);
+  return current;
+}
+
 function htmlToText(markup) {
-  return decodeEntities(markup.replace(/<[^>]*>/g, ''))
+  return decodeEntities(stripTagsSafely(markup))
     .replace(/[<>]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
