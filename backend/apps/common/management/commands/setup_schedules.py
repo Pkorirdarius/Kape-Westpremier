@@ -20,8 +20,38 @@ except ImportError:  # pragma: no cover - django-q2 is a hard dependency
 
 SCHEDULES = [
     {
-        "name": "Expire stale booking holds",
+        "name": "Check payment and backup health",
+        "func": "apps.common.tasks.check_operational_alerts",
+        "schedule_type": "I",
+        "minutes": 5,
+    },
+    {
+        "name": "Record qcluster heartbeat",
+        "func": "apps.common.tasks.record_worker_heartbeat",
+        "schedule_type": "I",
+        "minutes": 1,
+    },
+    {
+        "name": "expire-stale-holds",
         "func": "apps.bookings.services.bookings.expire_stale_holds",
+        "schedule_type": "I",
+        "minutes": 1,
+    },
+    {
+        "name": "release-rooms-after-checkout",
+        "func": "apps.rooms.room_release.release_due_rooms",
+        "schedule_type": "I",
+        "minutes": 5,
+    },
+    {
+        "name": "Remind guests about bank transfer expiry",
+        "func": "apps.payments.bank_transfer.send_bank_transfer_reminders",
+        "schedule_type": "I",
+        "minutes": 30,
+    },
+    {
+        "name": "Expire pending bank transfers",
+        "func": "apps.payments.bank_transfer.expire_bank_transfer_payments",
         "schedule_type": "I",
         "minutes": 5,
     },

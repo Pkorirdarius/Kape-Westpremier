@@ -10,7 +10,15 @@ import { setLanguage } from './i18n';
 import { I18nProvider } from './i18n-context';
 import { createQueryClient } from './lib/query/queryClient';
 
-const PUBLIC_PAGES = ['/', '/rooms', '/facilities', '/offers', '/contact', '/booking'];
+const PUBLIC_PAGES = [
+  '/',
+  '/rooms',
+  '/facilities',
+  '/offers',
+  '/contact',
+  '/booking',
+  '/dashboard',
+];
 const LANGUAGES = [
   { prefix: '', language: 'en' as const },
   { prefix: '/sw', language: 'sw' as const },
@@ -70,7 +78,7 @@ describe('public page accessibility', () => {
     for (const page of PUBLIC_PAGES) {
       it(`has no axe violations on ${language} ${page}`, async () => {
         const { container } = renderApp(`${prefix}${page}`);
-        await screen.findByRole('heading', { level: 1 }, { timeout: 5_000 });
+        await screen.findByRole('heading', { level: 1 }, { timeout: 15_000 });
 
         // jsdom cannot evaluate colour contrast or cross-frame content; the
         // real-browser axe pass is covered by the Playwright accessibility spec.

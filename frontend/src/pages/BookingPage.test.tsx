@@ -1,4 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import axe from 'axe-core';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -45,7 +46,7 @@ const availability = [
     available_rooms: 2,
     sleeps: 2,
     fits_guests: true,
-    from_price: 8500,
+    from_price: 7000,
   },
   {
     room_type: 'deluxe',
@@ -53,7 +54,7 @@ const availability = [
     available_rooms: 5,
     sleeps: 2,
     fits_guests: true,
-    from_price: 12800,
+    from_price: 7000,
   },
   {
     room_type: 'en-suite',
@@ -61,7 +62,7 @@ const availability = [
     available_rooms: 3,
     sleeps: 2,
     fits_guests: true,
-    from_price: 18500,
+    from_price: 10000,
   },
 ];
 
@@ -77,19 +78,58 @@ function quoteBody() {
     nights: 2,
     currency: 'KES',
     nightly_rates: [],
-    accommodation_total: 17000,
-    meal_total: 2400,
+    room_base_total: 12000,
+    accommodation_total: 14000,
+    extra_guest_total: 3000,
+    meal_total: 0,
     discount_percent: 0,
     discount_total: 0,
     tax_total: 0,
     tax_included: true,
     tax_rate_percent: 0,
-    total: 19400,
+    total: 17000,
+    breakdown_lines: [
+      {
+        code: 'board',
+        description_en: 'Superior Room, Bed & breakfast',
+        description_sw: 'Chumba cha Superior, Chumba na kifungua kinywa',
+        detail_en: '2 nights × KES 7,000',
+        detail_sw: 'usiku 2 × KES 7,000',
+        quantity: 2,
+        nights: 2,
+        guests: 0,
+        unit_amount: 7000,
+        amount: 14000,
+        is_deduction: false,
+      },
+      {
+        code: 'extra_guest',
+        description_en: 'Extra guest',
+        description_sw: 'Mgeni wa ziada',
+        detail_en: '1 guest × 2 nights × KES 1,500',
+        detail_sw: 'mgeni 1 × usiku 2 × KES 1,500',
+        quantity: 2,
+        nights: 2,
+        guests: 1,
+        unit_amount: 1500,
+        amount: 3000,
+        is_deduction: false,
+      },
+    ],
     cancellation_cutoff_hours: 24,
+    cancellation_policy: {
+      cutoff_hours: 24,
+      summary_en:
+        'Free cancellation until 24 hours before check-in. Within 24 hours with notice: 50% refund. No-show: no refund.',
+      summary_sw:
+        'Kughairi bila malipo hadi saa 24 kabla ya kuingia. Ndani ya saa 24 ukiwajulisha: 50% hurejeshwa. Usipofika: hakuna kurejeshewa.',
+    },
     free_cancellation_until: null,
     available_rooms: 2,
   };
 }
+
+const bookingBreakdown = quoteBody().breakdown_lines;
 
 const bookingBody = {
   reference: 'WP-2026-0001',
@@ -111,11 +151,22 @@ const bookingBody = {
   email: 'amina@example.com',
   phone: '0712345678',
   country: 'Kenya',
-  accommodation_total: 17000,
-  meal_total: 2400,
+  accommodation_total: 14000,
+  extra_guest_total: 3000,
+  meal_total: 0,
   discount_total: 0,
-  total: 19400,
+  total: 17000,
+  tax_total: 0,
+  tax_included: true,
+  breakdown_lines: bookingBreakdown,
   cancellation_cutoff_hours: 48,
+  cancellation_policy: {
+    cutoff_hours: 48,
+    summary_en:
+      'Free cancellation until 48 hours before check-in. Within 48 hours with notice: 50% refund. No-show: no refund.',
+    summary_sw:
+      'Kughairi bila malipo hadi saa 48 kabla ya kuingia. Ndani ya saa 48 ukiwajulisha: 50% hurejeshwa. Usipofika: hakuna kurejeshewa.',
+  },
   can_cancel: true,
   created_at: '2026-11-12T09:00:00Z',
   hold_expires_at: new Date(Date.now() + 20 * 60_000).toISOString(),
@@ -130,7 +181,7 @@ function paymentBody(status: 'pending' | 'succeeded' | 'failed') {
     provider: 'mpesa',
     provider_display: 'M-Pesa',
     status,
-    amount: 19400,
+    amount: 17000,
     currency: 'KES',
     phone: '0712345678',
     failure_message: status === 'failed' ? 'The request was cancelled.' : '',
@@ -162,7 +213,11 @@ function mockFetch(
     }
     if (url.includes('/payments/methods/')) {
       return jsonResponse(200, {
-        methods: [],
+        methods: [
+          { code: 'mpesa', label: 'M-Pesa', enabled: true },
+          { code: 'card', label: 'Card', enabled: true },
+          { code: 'bank', label: 'Bank transfer', enabled: true },
+        ],
         bank: { bank_name: 'Test Bank', account_number: '000123' },
         sandbox: true,
       });
@@ -195,6 +250,8 @@ function mockFetch(
 
 async function reachStepTwo(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Choose a room' }));
+  // Date validation loads lazily, so wait for the next step rather than for a
+  // transient availability message that may not have rendered yet.
   const addGuestDetails = await screen.findByRole('button', {
     name: 'Add guest details',
   });
@@ -225,12 +282,22 @@ describe('BookingPage', () => {
     const fetchMock = mockFetch();
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
-    renderBookingPage();
+    const { container } = renderBookingPage();
 
     await reachStepTwo(user);
     await reachStepFour(user);
 
-    expect(screen.getAllByText('KES 19,400').length).toBeGreaterThan(0);
+    // The sidebar renders the server's breakdown lines verbatim; the browser
+    // never recomputes the board or extra-guest amounts.
+    expect(screen.getAllByText('Superior Room, Bed & breakfast').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('2 nights × KES 7,000').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('KES 14,000').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Extra guest').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('KES 3,000').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('KES 17,000').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Meals')).not.toBeInTheDocument();
+    expect(screen.queryByText(/\+ KES \d/)).not.toBeInTheDocument();
+    expect(screen.getAllByText('Full amount payable today').length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole('button', { name: /pay & confirm booking/i }));
 
@@ -246,6 +313,10 @@ describe('BookingPage', () => {
 
     expect(await screen.findByText('You are booked.')).toBeInTheDocument();
     expect(screen.getByText('Payment received')).toBeInTheDocument();
+    const accessibility = await axe.run(container, {
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    expect(accessibility.violations.map(({ id }) => id)).toEqual([]);
 
     const createCall = fetchMock.mock.calls.find(
       ([input, init]) =>
@@ -297,6 +368,22 @@ describe('BookingPage', () => {
 
     expect(screen.queryByRole('radio', { name: /Dinner, bed & breakfast/ })).toBeNull();
     expect(screen.getByRole('radio', { name: /Breakfast included/ })).toBeInTheDocument();
+  });
+
+  it('shows the full bank-transfer balance without calling it payable today', async () => {
+    vi.stubGlobal('fetch', mockFetch());
+    const user = userEvent.setup();
+    renderBookingPage();
+
+    await reachStepTwo(user);
+    await reachStepFour(user);
+    await user.click(screen.getByRole('radio', { name: /Bank transfer/ }));
+
+    expect(screen.getByText('Full amount due by bank transfer')).toBeInTheDocument();
+    expect(
+      screen.getByText('No payment is taken online today. Transfer the full booking amount using the bank instructions.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Full amount payable today')).not.toBeInTheDocument();
   });
 
   it('uses the same sold-out wording for a zero-availability row', async () => {

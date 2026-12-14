@@ -269,7 +269,7 @@ def test_unknown_ipn_order_is_logged_without_touching_a_payment(
     assert _security_events(contains="unknown_card_ipn_order").exists()
 
 
-def test_late_card_payment_goes_to_review_with_a_refund(
+def test_late_card_payment_reinstates_when_inventory_is_free(
     api, booking_payload, settings, monkeypatch
 ):
     settings.CARD_CALLBACK_SECRET = SECRET
@@ -283,11 +283,10 @@ def test_late_card_payment_goes_to_review_with_a_refund(
     assert response.status_code == 200
     payment.refresh_from_db()
     assert payment.status == Payment.Status.SUCCEEDED
-    assert payment.requires_review is True
-    assert "no longer payable" in payment.review_reason
-    assert Refund.objects.filter(payment=payment).exists()
+    assert payment.requires_review is False
+    assert not Refund.objects.filter(payment=payment).exists()
     booking.refresh_from_db()
-    assert booking.status == BookingStatus.EXPIRED
+    assert booking.status == BookingStatus.PENDING_CONFIRMATION
 
 
 def test_provider_outage_keeps_payment_pending_and_flags_it(

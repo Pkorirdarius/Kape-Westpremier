@@ -8,20 +8,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
+  acknowledgeBookingAlert,
   cancelBooking,
   completeSandboxPayment,
   createBooking,
   createConferenceEnquiry,
   createGymDayPass,
+  createPaymentRefund,
   createTableBooking,
   escalateOverdue,
   frontDeskAction,
+  getBankTransferQueue,
   getBooking,
   getConferenceAvailability,
   getContentConfirmation,
   getFrontDeskActivity,
   getFrontDeskQueue,
   getGymAvailability,
+  getGymDayPass,
   getHotelSettings,
   getMealPlans,
   getMenu,
@@ -30,7 +34,9 @@ import {
   getPaymentMethods,
   getOccupancyReport,
   getPaymentReport,
+  getPaymentReviewQueue,
   getPolicy,
+  getRefundPreview,
   getPost,
   getPosts,
   getQuote,
@@ -43,8 +49,12 @@ import {
   getStaffRooms,
   initiateBookingPayment,
   initiateGymPayment,
+  manualMatchPayment,
+  refreshPaymentStatus,
   sendContactMessage,
   setStaffRoomStatus,
+  checkOutStaffRoom,
+  setStaffRoomHold,
   staffLogin,
   staffLogout,
   staffMe,
@@ -57,6 +67,7 @@ import type {
   GymDayPassCreate,
   NewsletterSubscribe,
   PaymentInitiate,
+  StaffRoomHoldRequest,
   StaffRoomStatusRequest,
   TableBookingCreate,
   ContactMessageCreate,
@@ -246,6 +257,19 @@ export function useGymAvailability(date?: string) {
   });
 }
 
+export function useGymDayPass(
+  reference: string | undefined,
+  phone: string | undefined,
+  options: Enabled = {},
+) {
+  return useQuery({
+    queryKey: queryKeys.gymDayPass(reference ?? ''),
+    queryFn: () => getGymDayPass(reference as string, phone as string),
+    enabled: Boolean(reference && phone) && (options.enabled ?? true),
+    retry: false,
+  });
+}
+
 export function useCreateGymDayPassMutation() {
   const client = useQueryClient();
   return useMutation({
@@ -302,12 +326,44 @@ export function useInitiateGymPaymentMutation() {
   });
 }
 
-export function usePayment(reference: string | undefined, poll = false) {
+export function paymentRefetchInterval(
+  dataUpdateCount: number,
+  status: string | undefined,
+  stopAtMs?: number,
+): number | false {
+  if (Number.isFinite(stopAtMs) && stopAtMs !== undefined && Date.now() >= stopAtMs) return false;
+  if (
+    status === 'succeeded'
+    || status === 'partially_refunded'
+    || status === 'refunded'
+    || status === 'failed'
+    || status === 'cancelled'
+    || status === 'expired'
+  ) return false;
+  const backoff = [3_000, 5_000, 8_000, 10_000];
+  return backoff[Math.min(dataUpdateCount, backoff.length - 1)];
+}
+
+export function usePayment(
+  reference: string | undefined,
+  poll = false,
+  stopAt?: string | null,
+) {
+  const stopAtMs = stopAt ? Date.parse(stopAt) : Number.NaN;
+  const hasStopAt = Number.isFinite(stopAtMs);
   return useQuery({
     queryKey: queryKeys.payment(reference ?? ''),
     queryFn: () => getPayment(reference as string),
     enabled: Boolean(reference),
-    refetchInterval: poll ? 3_000 : false,
+    refetchInterval: poll
+      ? (query) => {
+          return paymentRefetchInterval(
+            query.state.dataUpdateCount,
+            query.state.data?.status,
+            hasStopAt ? stopAtMs : undefined,
+          );
+        }
+      : false,
   });
 }
 
@@ -400,6 +456,7 @@ export function useStaffRooms(options: Enabled = {}) {
     queryFn: getStaffRooms,
     enabled: options.enabled ?? true,
     retry: false,
+    refetchInterval: 30_000,
   });
 }
 
@@ -415,12 +472,126 @@ export function useStaffRoomStatusMutation() {
   });
 }
 
+export function useStaffRoomCheckoutMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: checkOutStaffRoom,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.staffRooms });
+    },
+  });
+}
+
+export function useStaffRoomHoldMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: StaffRoomHoldRequest & { id: number }) =>
+      setStaffRoomHold(id, body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.staffRooms });
+    },
+  });
+}
+
+export function useAcknowledgeAlertMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (bookingId: number) => acknowledgeBookingAlert(bookingId),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['frontdesk'] });
+    },
+  });
+}
+
+export function useBankTransferQueue(
+  status?: string,
+  proof?: string,
+  options: Enabled & { poll?: boolean } = {},
+) {
+  return useQuery({
+    queryKey: queryKeys.bankTransferQueue(status, proof),
+    queryFn: () => getBankTransferQueue({ status, proof }),
+    enabled: options.enabled ?? true,
+    refetchInterval: options.poll ? 15_000 : false,
+    retry: false,
+  });
+}
+
+export function usePaymentReviewQueue(options: Enabled = {}) {
+  return useQuery({
+    queryKey: queryKeys.paymentReviewQueue,
+    queryFn: getPaymentReviewQueue,
+    enabled: options.enabled ?? true,
+    retry: false,
+  });
+}
+
+export function usePaymentRefreshMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (reference: string) => refreshPaymentStatus(reference),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['staff', 'payments'] });
+      void client.invalidateQueries({ queryKey: ['frontdesk'] });
+      void client.invalidateQueries({ queryKey: ['staff', 'reports'] });
+    },
+  });
+}
+
+export function useRefundPreview(reference: string | undefined, options: Enabled = {}) {
+  return useQuery({
+    queryKey: queryKeys.refundPreview(reference ?? ''),
+    queryFn: () => getRefundPreview(reference as string),
+    enabled: Boolean(reference) && (options.enabled ?? true),
+    retry: false,
+  });
+}
+
+export function useCreateRefundMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      reference,
+      body,
+    }: {
+      reference: string;
+      body: { amount?: number; reason: string; use_policy?: boolean };
+    }) => createPaymentRefund(reference, body),
+    onSuccess: (_refund, variables) => {
+      void client.invalidateQueries({ queryKey: ['staff', 'payments'] });
+      void client.invalidateQueries({
+        queryKey: queryKeys.refundPreview(variables.reference),
+      });
+      void client.invalidateQueries({ queryKey: ['staff', 'reports'] });
+    },
+  });
+}
+
+export function useManualMatchMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      reference,
+      body,
+    }: {
+      reference: string;
+      body: { booking_reference: string; note?: string; confirm?: boolean };
+    }) => manualMatchPayment(reference, body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['staff', 'payments'] });
+      void client.invalidateQueries({ queryKey: ['frontdesk'] });
+      void client.invalidateQueries({ queryKey: ['staff', 'reports'] });
+    },
+  });
+}
+
 export function useFrontDeskActionMutation() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: DeskActionRequest) => frontDeskAction(body),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['frontdesk'] });
+      void client.invalidateQueries({ queryKey: ['staff', 'payments'] });
     },
   });
 }
@@ -457,10 +628,20 @@ export function useOccupancyReport(
   });
 }
 
-export function usePaymentReport(start: string, end: string, options: Enabled = {}) {
+export function usePaymentReport(
+  start: string,
+  end: string,
+  options: Enabled & {
+    preset?: 'shift' | 'month' | '';
+    provider?: string;
+    status?: string;
+  } = {},
+) {
+  const { preset = '', provider = '', status = '' } = options;
   return useQuery({
-    queryKey: queryKeys.paymentReport(start, end),
-    queryFn: () => getPaymentReport({ start, end }),
+    queryKey: queryKeys.paymentReport(start, end, preset, provider, status),
+    queryFn: () =>
+      getPaymentReport({ start, end, preset, provider, status }),
     enabled: options.enabled ?? true,
     retry: false,
   });

@@ -1,8 +1,11 @@
 from decimal import Decimal
 
+from django.conf import settings
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import HotelSetting
+from .policies import cancellation_policy_payload
 
 
 class ErrorDetailSerializer(serializers.Serializer):
@@ -20,6 +23,7 @@ class HealthSerializer(serializers.Serializer):
     status = serializers.CharField()
     service = serializers.CharField()
     database = serializers.BooleanField()
+    queue_worker = serializers.BooleanField()
     time = serializers.CharField()
 
 
@@ -52,8 +56,18 @@ class PublicFormSerializer(serializers.Serializer):
     form_started_at = serializers.IntegerField(required=False, min_value=0)
 
 
+class CancellationPolicySerializer(serializers.Serializer):
+    cutoff_hours = serializers.IntegerField()
+    summary_en = serializers.CharField()
+    summary_sw = serializers.CharField()
+
+
 class PublicHotelSettingSerializer(serializers.ModelSerializer):
     cancellation_cutoff_hours = serializers.IntegerField(read_only=True)
+    cancellation_policy = serializers.SerializerMethodField()
+    checkin_time = serializers.SerializerMethodField()
+    checkout_time = serializers.SerializerMethodField()
+    timezone = serializers.SerializerMethodField()
     gym_day_pass_price = KesField(read_only=True)
     gym_monthly_price = KesField(read_only=True)
     conference_half_day_price = KesField(read_only=True)
@@ -65,6 +79,21 @@ class PublicHotelSettingSerializer(serializers.ModelSerializer):
             data.pop("conference_half_day_price", None)
             data.pop("conference_full_day_price", None)
         return data
+
+    @extend_schema_field(CancellationPolicySerializer)
+    def get_cancellation_policy(self, obj):
+        return cancellation_policy_payload(obj.cancellation_cutoff_hours)
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_checkin_time(self, obj) -> str | None:
+        return settings.CHECKIN_TIME or None
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_checkout_time(self, obj) -> str | None:
+        return settings.CHECKOUT_TIME or None
+
+    def get_timezone(self, obj) -> str:
+        return settings.HOTEL_TIMEZONE
 
     class Meta:
         model = HotelSetting
@@ -82,7 +111,10 @@ class PublicHotelSettingSerializer(serializers.ModelSerializer):
             "map_query",
             "currency",
             "timezone",
+            "checkin_time",
+            "checkout_time",
             "cancellation_cutoff_hours",
+            "cancellation_policy",
             "hold_ttl_minutes",
             "max_nights_per_booking",
             "frontdesk_target_minutes",
@@ -106,6 +138,8 @@ class PublicHotelSettingSerializer(serializers.ModelSerializer):
             "bank_account_number",
             "bank_branch",
             "bank_swift",
+            "bank_instructions_en",
+            "bank_instructions_sw",
             "claims_verified",
             "google_reviews_enabled",
             "dinner_plan_enabled",

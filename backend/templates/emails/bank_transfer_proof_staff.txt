@@ -1,0 +1,3 @@
+A guest uploaded bank transfer proof for booking {{ booking.reference }}.
+Payment: {{ payment.reference }} ({{ payment.public_id }})
+Please verify the transfer in the front desk queue before confirming.

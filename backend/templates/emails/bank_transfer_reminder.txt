@@ -1,0 +1,7 @@
+Hello {{ booking.first_name }},
+
+Reminder: booking {{ booking.reference }} is still waiting for bank transfer.
+Use booking reference {{ booking.reference }} as the payment narration.
+{% if hold_expires_at %}The payment window expires on {{ hold_expires_at }}.{% endif %}
+
+If payment is not received in time, the room hold is released automatically.

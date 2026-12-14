@@ -678,6 +678,37 @@ paths:
                 items:
                   $ref: '#/components/schemas/MealPlan'
           description: ''
+  /api/v1/payments/{public_id}/bank-proof/:
+    post:
+      operationId: v1_payments_bank_proof_create
+      parameters:
+      - in: path
+        name: public_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - payments
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BankProofUploadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BankProofUploadRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/payments/{reference}/:
     get:
       operationId: v1_payments_retrieve
@@ -730,6 +761,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/Payment'
           description: ''
+  /api/v1/payments/bank-proofs/{proof_id}/download/:
+    get:
+      operationId: v1_payments_bank_proofs_download_retrieve
+      parameters:
+      - in: path
+        name: proof_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - payments
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          description: No response body
   /api/v1/payments/bookings/{reference}/:
     post:
       operationId: v1_payments_bookings_create
@@ -2679,6 +2727,46 @@ paths:
               schema:
                 $ref: '#/components/schemas/ActivityResponse'
           description: ''
+  /api/v1/staff/frontdesk/alerts/acknowledge/:
+    post:
+      operationId: v1_staff_frontdesk_alerts_acknowledge_create
+      tags:
+      - front desk
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcknowledgeAlertRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AcknowledgeAlertRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AcknowledgeAlertRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewBookingAlert'
+          description: ''
+  /api/v1/staff/frontdesk/bank-transfers/:
+    get:
+      operationId: v1_staff_frontdesk_bank_transfers_retrieve
+      tags:
+      - front desk
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankQueueResponse'
+          description: ''
   /api/v1/staff/frontdesk/escalate/:
     post:
       operationId: v1_staff_frontdesk_escalate_create
@@ -2921,6 +3009,144 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/staff/payments/{reference}/match/:
+    post:
+      operationId: v1_staff_payments_match_create
+      parameters:
+      - in: path
+        name: reference
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualMatchRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ManualMatchRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ManualMatchRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentRow'
+          description: ''
+  /api/v1/staff/payments/{reference}/refresh/:
+    post:
+      operationId: v1_staff_payments_refresh_create
+      description: Ask the provider for a fresh status, for the front desk to re-check.
+      parameters:
+      - in: path
+        name: reference
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff payments
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentRefreshResponse'
+          description: ''
+  /api/v1/staff/payments/{reference}/refund/:
+    get:
+      operationId: v1_staff_payments_refund_retrieve
+      parameters:
+      - in: path
+        name: reference
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff payments
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundPreview'
+          description: ''
+    post:
+      operationId: v1_staff_payments_refund_create
+      parameters:
+      - in: path
+        name: reference
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RefundRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RefundRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundRow'
+          description: ''
+  /api/v1/staff/payments/{reference}/refund-preview/:
+    get:
+      operationId: v1_staff_payments_refund_preview_retrieve
+      parameters:
+      - in: path
+        name: reference
+        schema:
+          type: string
+        required: true
+      tags:
+      - staff payments
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundPreview'
+          description: ''
+  /api/v1/staff/payments/review/:
+    get:
+      operationId: v1_staff_payments_review_retrieve
+      tags:
+      - staff payments
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentReviewResponse'
+          description: ''
   /api/v1/staff/rates/long-stay-discounts/:
     get:
       operationId: v1_staff_rates_long_stay_discounts_list
@@ -3664,6 +3890,10 @@ paths:
         schema:
           type: string
       - in: query
+        name: preset
+        schema:
+          type: string
+      - in: query
         name: provider
         schema:
           type: string
@@ -3740,6 +3970,60 @@ paths:
         required: true
       tags:
       - staff rooms
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomStaff'
+          description: ''
+  /api/v1/staff/rooms/{id}/check-out/:
+    post:
+      operationId: v1_staff_rooms_check_out_create
+      description: Numbered rooms and the front desk's free/occupied view of them.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - staff rooms
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomStaff'
+          description: ''
+  /api/v1/staff/rooms/{id}/hold/:
+    post:
+      operationId: v1_staff_rooms_hold_create
+      description: Numbered rooms and the front desk's free/occupied view of them.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - staff rooms
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomHoldRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RoomHoldRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RoomHoldRequest'
+        required: true
       security:
       - cookieAuth: []
       responses:
@@ -4119,6 +4403,14 @@ paths:
           description: No response body
 components:
   schemas:
+    AcknowledgeAlertRequestRequest:
+      type: object
+      properties:
+        booking_id:
+          type: integer
+          minimum: 1
+      required:
+      - booking_id
     ActivityResponse:
       type: object
       properties:
@@ -4185,6 +4477,133 @@ components:
       - name
       - room_type
       - sleeps
+    BankProofSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        note:
+          type: string
+        original_name:
+          type: string
+        size_bytes:
+          type: integer
+      required:
+      - created_at
+      - id
+      - note
+      - original_name
+      - size_bytes
+    BankProofUploadRequest:
+      type: object
+      properties:
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 24
+        email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          maxLength: 32
+        note:
+          type: string
+          maxLength: 255
+        file:
+          type: string
+          format: binary
+      required:
+      - file
+      - reference
+    BankQueueItem:
+      type: object
+      properties:
+        payment_public_id:
+          type: string
+          format: uuid
+        payment_reference:
+          type: string
+        booking_id:
+          type: integer
+        booking_reference:
+          type: string
+        guest_name:
+          type: string
+        phone:
+          type: string
+        amount:
+          type: integer
+        currency:
+          type: string
+        provider_reference:
+          type: string
+        status:
+          type: string
+        requires_review:
+          type: boolean
+        review_reason:
+          type: string
+        hold_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        seconds_left:
+          type: integer
+          nullable: true
+        overdue:
+          type: boolean
+        proof_count:
+          type: integer
+        latest_proof_at:
+          type: string
+          format: date-time
+          nullable: true
+        proofs:
+          type: array
+          items:
+            $ref: '#/components/schemas/BankProofSummary'
+        target_minutes:
+          type: integer
+      required:
+      - amount
+      - booking_id
+      - booking_reference
+      - currency
+      - guest_name
+      - hold_expires_at
+      - latest_proof_at
+      - overdue
+      - payment_public_id
+      - payment_reference
+      - phone
+      - proof_count
+      - proofs
+      - provider_reference
+      - requires_review
+      - review_reason
+      - seconds_left
+      - status
+      - target_minutes
+    BankQueueResponse:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BankQueueItem'
+      required:
+      - generated_at
+      - items
     BlogPost:
       type: object
       properties:
@@ -4469,6 +4888,14 @@ components:
           exclusiveMaximum: true
           exclusiveMinimum: true
           readOnly: true
+        extra_guest_total:
+          type: number
+          format: double
+          maximum: 10000000000
+          minimum: -10000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+          readOnly: true
         meal_total:
           type: number
           format: double
@@ -4493,12 +4920,31 @@ components:
           exclusiveMaximum: true
           exclusiveMinimum: true
           readOnly: true
+        tax_total:
+          type: integer
+          readOnly: true
+        tax_included:
+          type: boolean
+          readOnly: true
         price_breakdown: {}
+        breakdown_lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/BreakdownLine'
+          readOnly: true
         cancellation_cutoff_hours:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+        cancellation_policy:
+          allOf:
+          - $ref: '#/components/schemas/CancellationPolicy'
+          readOnly: true
+        invoice:
+          type: object
+          additionalProperties: {}
+          readOnly: true
         free_cancellation_until:
           type: string
           format: date-time
@@ -4525,14 +4971,18 @@ components:
           readOnly: true
       required:
       - accommodation_total
+      - breakdown_lines
       - can_cancel
+      - cancellation_policy
       - checkin
       - checkout
       - created_at
       - discount_total
       - email
+      - extra_guest_total
       - first_name
       - guest_name
+      - invoice
       - last_name
       - latest_payment
       - meal_plan
@@ -4547,6 +4997,8 @@ components:
       - room_type_name
       - status_display
       - status_events
+      - tax_included
+      - tax_total
       - total
     BookingStatusEvent:
       type: object
@@ -4571,12 +5023,63 @@ components:
       - created_at
       - to_status
       - to_status_display
+    BreakdownLine:
+      type: object
+      properties:
+        code:
+          type: string
+        description_en:
+          type: string
+        description_sw:
+          type: string
+        detail_en:
+          type: string
+        detail_sw:
+          type: string
+        quantity:
+          type: integer
+        nights:
+          type: integer
+        guests:
+          type: integer
+        unit_amount:
+          type: integer
+          nullable: true
+        amount:
+          type: integer
+        is_deduction:
+          type: boolean
+      required:
+      - amount
+      - code
+      - description_en
+      - description_sw
+      - detail_en
+      - detail_sw
+      - guests
+      - is_deduction
+      - nights
+      - quantity
+      - unit_amount
     CancelBookingRequest:
       type: object
       properties:
         reason:
           type: string
           maxLength: 255
+    CancellationPolicy:
+      type: object
+      properties:
+        cutoff_hours:
+          type: integer
+        summary_en:
+          type: string
+        summary_sw:
+          type: string
+      required:
+      - cutoff_hours
+      - summary_en
+      - summary_sw
     CardPaymentStatus:
       type: object
       description: Minimal guest-safe view for hosted-checkout return/cancel pages.
@@ -5171,6 +5674,12 @@ components:
           minimum: 1
         action:
           $ref: '#/components/schemas/DeskActionRequestActionEnum'
+        bank_reference:
+          type: string
+          maxLength: 120
+        amount:
+          type: integer
+          minimum: 1
       required:
       - action
       - entity_id
@@ -5514,10 +6023,13 @@ components:
           type: string
         database:
           type: boolean
+        queue_worker:
+          type: boolean
         time:
           type: string
       required:
       - database
+      - queue_worker
       - service
       - status
       - time
@@ -5608,6 +6120,21 @@ components:
       - min_nights
       - percent
       - rate_plan
+    ManualMatchRequestRequest:
+      type: object
+      properties:
+        booking_reference:
+          type: string
+          minLength: 1
+          maxLength: 24
+        note:
+          type: string
+          maxLength: 255
+        confirm:
+          type: boolean
+          default: true
+      required:
+      - booking_reference
     MealPlan:
       type: object
       properties:
@@ -5870,6 +6397,64 @@ components:
         * `mpesa` - M-Pesa
         * `card` - Card
         * `bank_transfer` - Bank transfer
+    NewBookingAlert:
+      type: object
+      properties:
+        booking_id:
+          type: integer
+        reference:
+          type: string
+        guest_name:
+          type: string
+        phone:
+          type: string
+        room_type:
+          type: string
+        checkin:
+          type: string
+          format: date
+        checkout:
+          type: string
+          format: date
+        guests:
+          type: integer
+        nights:
+          type: integer
+        amount:
+          type: integer
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        deadline_at:
+          type: string
+          format: date-time
+        seconds_remaining:
+          type: integer
+        acknowledged_at:
+          type: string
+          format: date-time
+          nullable: true
+        acknowledged_by:
+          type: string
+      required:
+      - acknowledged_at
+      - acknowledged_by
+      - amount
+      - booking_id
+      - checkin
+      - checkout
+      - created_at
+      - deadline_at
+      - guest_name
+      - guests
+      - nights
+      - phone
+      - reference
+      - room_type
+      - seconds_remaining
+      - status
     NewsletterSubscribeRequest:
       type: object
       description: |-
@@ -7375,6 +7960,12 @@ components:
         bank_swift:
           type: string
           maxLength: 40
+        bank_instructions_en:
+          type: string
+          description: Guest-facing English bank transfer instructions.
+        bank_instructions_sw:
+          type: string
+          description: Guest-facing Kiswahili bank transfer instructions.
         claims_verified:
           type: boolean
           description: When false, unverified claims (best-rate, airport ride, etc.)
@@ -7463,6 +8054,10 @@ components:
         reference:
           type: string
           maxLength: 24
+        public_id:
+          type: string
+          format: uuid
+          readOnly: true
         purpose:
           $ref: '#/components/schemas/PurposeEnum'
         purpose_display:
@@ -7522,16 +8117,22 @@ components:
           type: string
           format: date-time
           readOnly: true
+        booking_reference:
+          type: string
+          readOnly: true
+          nullable: true
         instructions:
           type: object
           additionalProperties: {}
           readOnly: true
       required:
       - amount
+      - booking_reference
       - created_at
       - instructions
       - provider
       - provider_display
+      - public_id
       - purpose
       - purpose_display
       - reference
@@ -7604,6 +8205,76 @@ components:
       - bank
       - methods
       - sandbox
+    PaymentRefreshResponse:
+      type: object
+      properties:
+        reference:
+          type: string
+        public_id:
+          type: string
+          format: uuid
+        provider:
+          type: string
+        provider_display:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        booking_reference:
+          type: string
+          nullable: true
+        requires_review:
+          type: boolean
+        review_reason:
+          type: string
+        changed:
+          type: boolean
+        outcome:
+          type: string
+        message:
+          type: string
+      required:
+      - booking_reference
+      - changed
+      - message
+      - outcome
+      - provider
+      - provider_display
+      - public_id
+      - reference
+      - requires_review
+      - review_reason
+      - status
+      - status_display
+    PaymentReportGroup:
+      type: object
+      properties:
+        provider:
+          type: string
+        provider_display:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        count:
+          type: integer
+        amount:
+          type: integer
+        settled_amount:
+          type: integer
+        currency:
+          type: string
+      required:
+      - amount
+      - count
+      - currency
+      - provider
+      - provider_display
+      - settled_amount
+      - status
+      - status_display
     PaymentReportResponse:
       type: object
       properties:
@@ -7611,13 +8282,26 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PaymentReportRow'
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentReportGroup'
         count:
           type: integer
         total_amount:
           type: integer
+        start:
+          type: string
+          format: date
+        end:
+          type: string
+          format: date
       required:
       - count
+      - end
+      - groups
       - results
+      - start
       - total_amount
     PaymentReportRow:
       type: object
@@ -7674,6 +8358,119 @@ components:
       - requires_review
       - status
       - status_display
+    PaymentReviewResponse:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentReviewRow'
+      required:
+      - generated_at
+      - results
+    PaymentReviewRow:
+      type: object
+      properties:
+        reference:
+          type: string
+        public_id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+        purpose_display:
+          type: string
+        provider:
+          type: string
+        provider_display:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        amount:
+          type: integer
+        currency:
+          type: string
+        booking_reference:
+          type: string
+          nullable: true
+        gym_pass_reference:
+          type: string
+          nullable: true
+        guest_name:
+          type: string
+        phone:
+          type: string
+        provider_reference:
+          type: string
+        requires_review:
+          type: boolean
+        review_reason:
+          type: string
+        category:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - amount
+      - booking_reference
+      - category
+      - created_at
+      - currency
+      - guest_name
+      - gym_pass_reference
+      - paid_at
+      - phone
+      - provider
+      - provider_display
+      - provider_reference
+      - public_id
+      - purpose
+      - purpose_display
+      - reference
+      - requires_review
+      - review_reason
+      - status
+      - status_display
+    PaymentRow:
+      type: object
+      properties:
+        reference:
+          type: string
+        public_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        amount:
+          type: integer
+        currency:
+          type: string
+        booking_reference:
+          type: string
+          nullable: true
+        requires_review:
+          type: boolean
+        review_reason:
+          type: string
+      required:
+      - amount
+      - booking_reference
+      - currency
+      - public_id
+      - reference
+      - requires_review
+      - review_reason
+      - status
     PaymentStatusEnum:
       enum:
       - initiated
@@ -7836,9 +8633,21 @@ components:
           maxLength: 3
         timezone:
           type: string
-          maxLength: 64
+          readOnly: true
+        checkin_time:
+          type: string
+          nullable: true
+          readOnly: true
+        checkout_time:
+          type: string
+          nullable: true
+          readOnly: true
         cancellation_cutoff_hours:
           type: integer
+          readOnly: true
+        cancellation_policy:
+          allOf:
+          - $ref: '#/components/schemas/CancellationPolicy'
           readOnly: true
         hold_ttl_minutes:
           type: integer
@@ -7945,6 +8754,12 @@ components:
         bank_swift:
           type: string
           maxLength: 40
+        bank_instructions_en:
+          type: string
+          description: Guest-facing English bank transfer instructions.
+        bank_instructions_sw:
+          type: string
+          description: Guest-facing Kiswahili bank transfer instructions.
         claims_verified:
           type: boolean
           description: When false, unverified claims (best-rate, airport ride, etc.)
@@ -7968,10 +8783,14 @@ components:
           format: int64
       required:
       - cancellation_cutoff_hours
+      - cancellation_policy
+      - checkin_time
+      - checkout_time
       - conference_full_day_price
       - conference_half_day_price
       - gym_day_pass_price
       - gym_monthly_price
+      - timezone
     PurposeEnum:
       enum:
       - room_booking
@@ -8047,6 +8866,15 @@ components:
           type: integer
         new_booking_window_minutes:
           type: integer
+        new_bookings:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        room_allocation_alerts:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoomAllocationAlert'
         items:
           type: array
           items:
@@ -8114,7 +8942,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NightlyRate'
+        room_base_total:
+          type: integer
         accommodation_total:
+          type: integer
+        extra_guest_total:
           type: integer
         meal_total:
           type: integer
@@ -8132,8 +8964,14 @@ components:
           format: double
         total:
           type: integer
+        breakdown_lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/BreakdownLine'
         cancellation_cutoff_hours:
           type: integer
+        cancellation_policy:
+          $ref: '#/components/schemas/CancellationPolicy'
         free_cancellation_until:
           type: string
           format: date-time
@@ -8143,12 +8981,15 @@ components:
       required:
       - accommodation_total
       - available_rooms
+      - breakdown_lines
       - cancellation_cutoff_hours
+      - cancellation_policy
       - checkin
       - checkout
       - currency
       - discount_percent
       - discount_total
+      - extra_guest_total
       - free_cancellation_until
       - guests
       - meal_plan
@@ -8156,6 +8997,7 @@ components:
       - nightly_rates
       - nights
       - rate_plan
+      - room_base_total
       - room_type
       - room_type_name
       - tax_included
@@ -8266,6 +9108,101 @@ components:
       - room_type
       - weekday_rate
       - weekend_rate
+    RefundPreview:
+      type: object
+      properties:
+        reference:
+          type: string
+        currency:
+          type: string
+        settled_amount:
+          type: integer
+        refunded_total:
+          type: integer
+        available:
+          type: integer
+        policy_amount:
+          type: integer
+        proposed_amount:
+          type: integer
+        cancellation_cutoff_hours:
+          type: integer
+        booking_checkin:
+          type: string
+          format: date
+          nullable: true
+        refunds:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefundRow'
+      required:
+      - available
+      - booking_checkin
+      - cancellation_cutoff_hours
+      - currency
+      - policy_amount
+      - proposed_amount
+      - reference
+      - refunded_total
+      - refunds
+      - settled_amount
+    RefundRequestRequest:
+      type: object
+      properties:
+        amount:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+        use_policy:
+          type: boolean
+          default: false
+      required:
+      - reason
+    RefundRow:
+      type: object
+      properties:
+        reference:
+          type: string
+          maxLength: 24
+        amount:
+          type: integer
+          readOnly: true
+        currency:
+          type: string
+          maxLength: 3
+        reason:
+          type: string
+          maxLength: 255
+        status:
+          $ref: '#/components/schemas/RefundRowStatusEnum'
+        provider_reference:
+          type: string
+          maxLength: 120
+        failure_message:
+          type: string
+          maxLength: 255
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - created_at
+      - reason
+      - reference
+    RefundRowStatusEnum:
+      enum:
+      - pending
+      - succeeded
+      - failed
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `succeeded` - Succeeded
+        * `failed` - Failed
     RestaurantSlot:
       type: object
       properties:
@@ -8391,6 +9328,8 @@ components:
       - director
       - data_manager
       - front_desk
+      - cashier
+      - finance
       - marketing
       - ict_admin
       type: string
@@ -8398,8 +9337,32 @@ components:
         * `director` - Director
         * `data_manager` - Data manager
         * `front_desk` - Front desk
+        * `cashier` - Cashier
+        * `finance` - Finance
         * `marketing` - Marketing
         * `ict_admin` - ICT admin
+    RoomAllocationAlert:
+      type: object
+      properties:
+        id:
+          type: integer
+        room_type:
+          type: string
+        checkin:
+          type: string
+          format: date
+        checkout:
+          type: string
+          format: date
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - checkin
+      - checkout
+      - created_at
+      - id
+      - room_type
     RoomBlock:
       type: object
       properties:
@@ -8458,6 +9421,19 @@ components:
       - end_date
       - room_type
       - start_date
+    RoomHoldRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+        expected_release_at:
+          type: string
+          format: date-time
+      required:
+      - expected_release_at
+      - reason
     RoomStaff:
       type: object
       properties:
@@ -8476,13 +9452,37 @@ components:
           readOnly: true
         status:
           $ref: '#/components/schemas/StatusE1bEnum'
+        booking_reference:
+          type: string
+          readOnly: true
+        expected_release_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        checked_out_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        hold_reason:
+          type: string
+          readOnly: true
+        release_alert:
+          type: boolean
+          readOnly: true
         updated_at:
           type: string
           format: date-time
           readOnly: true
       required:
+      - booking_reference
+      - checked_out_at
+      - expected_release_at
+      - hold_reason
       - id
       - number
+      - release_alert
       - room_type
       - room_type_name
       - updated_at
@@ -8979,6 +9979,14 @@ components:
           exclusiveMaximum: true
           exclusiveMinimum: true
           readOnly: true
+        extra_guest_total:
+          type: number
+          format: double
+          maximum: 10000000000
+          minimum: -10000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+          readOnly: true
         meal_total:
           type: number
           format: double
@@ -9003,12 +10011,31 @@ components:
           exclusiveMaximum: true
           exclusiveMinimum: true
           readOnly: true
+        tax_total:
+          type: integer
+          readOnly: true
+        tax_included:
+          type: boolean
+          readOnly: true
         price_breakdown: {}
+        breakdown_lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/BreakdownLine'
+          readOnly: true
         cancellation_cutoff_hours:
           type: integer
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+        cancellation_policy:
+          allOf:
+          - $ref: '#/components/schemas/CancellationPolicy'
+          readOnly: true
+        invoice:
+          type: object
+          additionalProperties: {}
+          readOnly: true
         free_cancellation_until:
           type: string
           format: date-time
@@ -9044,14 +10071,18 @@ components:
           nullable: true
       required:
       - accommodation_total
+      - breakdown_lines
       - can_cancel
+      - cancellation_policy
       - checkin
       - checkout
       - created_at
       - discount_total
       - email
+      - extra_guest_total
       - first_name
       - guest_name
+      - invoice
       - last_name
       - latest_payment
       - meal_plan
@@ -9068,6 +10099,8 @@ components:
       - source
       - status_display
       - status_events
+      - tax_included
+      - tax_total
       - total
     StaffHotelSetting:
       type: object
@@ -9231,6 +10264,12 @@ components:
         bank_swift:
           type: string
           maxLength: 40
+        bank_instructions_en:
+          type: string
+          description: Guest-facing English bank transfer instructions.
+        bank_instructions_sw:
+          type: string
+          description: Guest-facing Kiswahili bank transfer instructions.
         claims_verified:
           type: boolean
           description: When false, unverified claims (best-rate, airport ride, etc.)

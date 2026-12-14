@@ -46,7 +46,24 @@ SECURE_SSL_REDIRECT=true
 SECURE_HSTS_SECONDS=31536000
 CORS_ALLOWED_ORIGINS=https://www.example.com
 CSRF_TRUSTED_ORIGINS=https://www.example.com,https://api.example.com
+HOTEL_TIMEZONE=Africa/Nairobi
+ROOM_RELEASE_TIME=16:00
+ROOM_RELEASE_DAY_OFFSET=1
+ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY=true
+AUTO_RELEASE_WITHOUT_CHECKOUT=false
+CHECKIN_TIME=
+CHECKOUT_TIME=
 ```
+
+Room allocations are held through `ROOM_RELEASE_DAY_OFFSET` days after the
+scheduled checkout date and released at `ROOM_RELEASE_TIME` in
+`HOTEL_TIMEZONE`. The release worker runs every five minutes. With
+`ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY=true`, those held rooms are also removed
+from date-based online inventory. With `AUTO_RELEASE_WITHOUT_CHECKOUT=false`,
+an occupied room without a recorded checkout stays held and appears as a
+front-desk alert until staff verifies or frees it. Set check-in/out display
+times only after the hotel confirms them; blank values are omitted from guest
+booking pages.
 
 Production settings (`config/settings/prod.py`) enforce:
 
@@ -424,6 +441,17 @@ retain them according to the hotel's policy, and perform one real restore drill
 against a scratch database before launch. Do not restore into a live database
 without a recorded payment replay window; see Rollback below.
 
+Set `BACKUP_HEARTBEAT_FILE` to a path shared with the web/worker containers and
+the backup runner. A successful `backup` command updates this marker only after
+`pg_dump` exits successfully. `check_operational_alerts` and its five-minute
+qcluster schedule emit redacted structured log events for: payments still
+pending after their booking hold expires (or an unlinked pending payment older
+than 15 minutes), at least five callback failures in five minutes, failed
+refunds or refunds pending over 24 hours, and a missing or 26-hour-old backup
+marker. Configure the hosting log monitor to page on these
+`operations_alert` events; a missing marker intentionally alerts until the
+backup runner and shared path are configured.
+
 ## 9. Monitoring, logs and retention
 
 - `SENTRY_DSN` is empty by default. Set it (optionally with `SENTRY_RELEASE` and
@@ -433,9 +461,20 @@ without a recorded payment replay window; see Rollback below.
   one JSON object per record with a request ID. Structured extras are redacted
   for sensitive keys (`password`, `token`, `phone`, `email`, `card`, …) and
   obvious email/number identifiers.
-- Monitor `GET /api/v1/health/` and the `qcluster` worker; alert on failed health
-  checks, 5xx spikes and a stopped worker. The staging stack exposes the health
-  endpoint through the proxy.
+- Monitor `GET /api/v1/health/` and the `qcluster` worker. The response includes
+  only `status`, `service`, `database`, `queue_worker` and a timestamp; it never
+  returns credentials or payment records. A qcluster heartbeat is written once
+  per minute and becomes unhealthy after three minutes without a worker task.
+  Alert on non-200 health checks, 5xx spikes, and `queue_worker: false`.
+- Use the `operations_alert` structured log events described above for
+  pending-payment, callback-failure, refund, and backup alerts. These events
+  contain counts and alert codes only, not payment references or guest data.
+- Use an uptime monitor with `GET /api/v1/health/` from outside the hosting
+  network (for example every 1–5 minutes); alert on two consecutive failures.
+  During rollout, verify the uptime monitor sees `queue_worker: true` after
+  `setup_schedules` has installed the heartbeat task and qcluster has processed
+  it. A web-only local `runserver` without qcluster is expected to report
+  degraded health.
 
 Retention is opt-in; no recurring job installs it and nothing is written by
 default:

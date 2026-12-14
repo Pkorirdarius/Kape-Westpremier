@@ -14,7 +14,7 @@ from apps.content.models import BlogPost, Offer, PolicyPage, Review
 from apps.facilities.models import MenuItem
 from apps.rooms.models import RoomType
 
-from .models import FormGuardEvent, HotelSetting
+from .models import FormGuardEvent, HotelSetting, WorkerHeartbeat
 from .serializers import (
     ContentConfirmationSummarySerializer,
     FormGuardSummarySerializer,
@@ -39,15 +39,21 @@ class HealthView(APIView):
         else:
             database_ok = True
 
+        queue_worker_ok = database_ok and WorkerHeartbeat.objects.filter(
+            name="qcluster",
+            last_seen__gte=timezone.now() - timedelta(seconds=180),
+        ).exists()
+        healthy = database_ok and queue_worker_ok
         return Response(
             {
-                "status": "ok" if database_ok else "degraded",
+                "status": "ok" if healthy else "degraded",
                 "service": "west-premier-api",
                 "database": database_ok,
+                "queue_worker": queue_worker_ok,
                 "time": timezone.now().isoformat(),
             },
             status=status.HTTP_200_OK
-            if database_ok
+            if healthy
             else status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 

@@ -5,6 +5,7 @@ from django.db import models
 from django.db.models import Q
 
 from apps.common.models import TimeStampedModel
+from .banking import proof_upload_path
 
 
 class Payment(TimeStampedModel):
@@ -75,6 +76,7 @@ class Payment(TimeStampedModel):
     # influence the amount or the authoritative provider status.
     query_attempts = models.PositiveIntegerField(default=0)
     last_queried_at = models.DateTimeField(null=True, blank=True)
+    bank_reminder_sent_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ("-created_at",)
@@ -91,7 +93,7 @@ class Payment(TimeStampedModel):
         ]
 
     def __str__(self) -> str:
-        return f"{self.reference} · {self.get_provider_display()} · {self.status}"
+        return f"{self.reference}  {self.get_provider_display()}  {self.status}"
 
     @property
     def is_successful(self) -> bool:
@@ -142,7 +144,7 @@ class Refund(TimeStampedModel):
         ordering = ("-created_at",)
 
     def __str__(self) -> str:
-        return f"{self.reference} · {self.amount} {self.currency} · {self.status}"
+        return f"{self.reference}  {self.amount} {self.currency}  {self.status}"
 
 
 class PaymentEvent(models.Model):
@@ -215,3 +217,23 @@ class PaymentWebhookEvent(models.Model):
 
     def __str__(self) -> str:
         return f"{self.provider}:{self.event_id}"
+
+
+class BankTransferProof(TimeStampedModel):
+    """Guest-uploaded proof of payment. Upload never confirms a payment."""
+
+    payment = models.ForeignKey(
+        Payment, on_delete=models.PROTECT, related_name="bank_proofs"
+    )
+    file = models.FileField(upload_to=proof_upload_path)
+    original_name = models.CharField(max_length=255, blank=True)
+    content_type = models.CharField(max_length=100, blank=True)
+    size_bytes = models.PositiveIntegerField(default=0)
+    sha256 = models.CharField(max_length=64, blank=True)
+    note = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self) -> str:
+        return f"Proof for {self.payment.reference}"

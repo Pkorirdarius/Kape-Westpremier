@@ -1,8 +1,11 @@
 from decimal import Decimal
 
 from django.conf import settings
+from django.contrib.postgres.fields import DateRangeField, RangeOperators
 from django.db import models
+from django.db.models import F, Func, Q, Value
 
+from apps.common.constraints import PostgresExclusionConstraint
 from apps.common.models import TimeStampedModel
 from apps.rates.models import MealPlan, RatePlan
 from apps.rooms.models import RoomType
@@ -92,6 +95,9 @@ class Booking(TimeStampedModel):
     accommodation_total = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal("0.00")
     )
+    extra_guest_total = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00")
+    )
     meal_total = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal("0.00")
     )
@@ -107,6 +113,11 @@ class Booking(TimeStampedModel):
 
     hold_expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
     confirmed_at = models.DateTimeField(null=True, blank=True)
+    checked_out_at = models.DateTimeField(null=True, blank=True)
+    room_released_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    room_release_override_at = models.DateTimeField(null=True, blank=True)
+    room_hold_reason = models.CharField(max_length=200, blank=True)
+    room_release_alerted_at = models.DateTimeField(null=True, blank=True)
     declined_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
     expired_at = models.DateTimeField(null=True, blank=True)
@@ -128,6 +139,31 @@ class Booking(TimeStampedModel):
             models.Index(fields=["status", "hold_expires_at"]),
             models.Index(fields=["email"]),
             models.Index(fields=["phone"]),
+        ]
+        constraints = [
+            PostgresExclusionConstraint(
+                name="no_double_assigned_paid_room",
+                expressions=[
+                    ("room", RangeOperators.EQUAL),
+                    (
+                        Func(
+                            F("checkin"),
+                            F("checkout"),
+                            Value("[)"),
+                            function="daterange",
+                            output_field=DateRangeField(),
+                        ),
+                        RangeOperators.OVERLAPS,
+                    ),
+                ],
+                condition=Q(
+                    status__in=[
+                        BookingStatus.PENDING_CONFIRMATION,
+                        BookingStatus.CONFIRMED,
+                    ],
+                    room__isnull=False,
+                ),
+            ),
         ]
 
     def __str__(self) -> str:

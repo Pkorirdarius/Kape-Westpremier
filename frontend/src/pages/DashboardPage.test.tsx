@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -63,6 +63,40 @@ function queueItem(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function bankTransferItem(overrides: Record<string, unknown> = {}) {
+  const now = Date.now();
+  return {
+    payment_public_id: '11111111-1111-4111-8111-111111111111',
+    payment_reference: 'PAY-2026-0100',
+    booking_id: 41,
+    booking_reference: 'WP-2026-0041',
+    guest_name: 'Amina Wanjiku',
+    phone: '254712345678',
+    amount: 19400,
+    currency: 'KES',
+    provider_reference: '',
+    status: 'pending',
+    requires_review: false,
+    review_reason: '',
+    hold_expires_at: new Date(now + 600_000).toISOString(),
+    seconds_left: 600,
+    overdue: false,
+    proof_count: 1,
+    latest_proof_at: new Date(now).toISOString(),
+    proofs: [
+      {
+        id: 5,
+        created_at: new Date(now).toISOString(),
+        note: 'Equity transfer',
+        original_name: 'proof.png',
+        size_bytes: 1200,
+      },
+    ],
+    target_minutes: 10,
+    ...overrides,
+  };
+}
+
 function actionBody(
   item: Record<string, unknown>,
   action: 'confirm' | 'decline' | 'undo',
@@ -92,6 +126,8 @@ function mockFetch(
     authenticated?: boolean;
     exportGuestData?: boolean;
     newBookingCount?: number;
+    roomReleaseAlert?: boolean;
+    bankTransfer?: boolean;
     meStatus?: number;
     meNetworkError?: boolean;
     queue?: Array<Record<string, unknown>>;
@@ -119,13 +155,30 @@ function mockFetch(
     }),
   ];
   const handled: Array<Record<string, unknown>> = [];
-  let rooms = [
+  let rooms: Array<{
+    id: number;
+    number: string;
+    room_type: string;
+    room_type_name: string;
+    status: string;
+    booking_reference: string;
+    expected_release_at: string | null;
+    checked_out_at: string | null;
+    hold_reason: string;
+    release_alert: boolean;
+    updated_at: string;
+  }> = [
     {
       id: 1,
       number: '201',
       room_type: 'superior',
       room_type_name: 'Superior Room',
       status: 'free',
+      booking_reference: '',
+      expected_release_at: null,
+      checked_out_at: null,
+      hold_reason: '',
+      release_alert: false,
       updated_at: new Date().toISOString(),
     },
     {
@@ -134,6 +187,11 @@ function mockFetch(
       room_type: 'twin',
       room_type_name: 'Twin Room',
       status: 'occupied',
+      booking_reference: options.roomReleaseAlert ? 'WP-2026-0099' : '',
+      expected_release_at: new Date(Date.now() - 60_000).toISOString(),
+      checked_out_at: null,
+      hold_reason: '',
+      release_alert: options.roomReleaseAlert ?? false,
       updated_at: new Date().toISOString(),
     },
   ];
@@ -143,6 +201,9 @@ function mockFetch(
     const method = init?.method ?? 'GET';
 
     if (url.includes('/auth/csrf/')) return jsonResponse(200, {});
+    if (url.includes('/common/hotel/')) {
+      return jsonResponse(200, { timezone: 'Africa/Nairobi' });
+    }
     if (url.includes('/staff/auth/me/')) {
       if (options.meNetworkError) return Promise.reject(new TypeError('Failed to fetch'));
       return authenticated
@@ -175,6 +236,23 @@ function mockFetch(
       );
       return jsonResponse(200, rooms.find((room) => room.id === id));
     }
+    if (url.includes('/staff/rooms/') && method === 'POST') {
+      const id = Number(url.match(/\/staff\/rooms\/(\d+)\/(?:check-out|hold)\//)?.[1]);
+      const room = rooms.find((item) => item.id === id);
+      if (!room) return jsonResponse(404, { detail: 'Room not found.' });
+      if (url.includes('/check-out/')) {
+        room.checked_out_at = new Date().toISOString();
+        room.release_alert = false;
+      } else {
+        const body = JSON.parse(String(init?.body)) as {
+          reason: string;
+          expected_release_at: string;
+        };
+        room.hold_reason = body.reason;
+        room.expected_release_at = body.expected_release_at;
+      }
+      return jsonResponse(200, room);
+    }
     if (url.includes('/staff/frontdesk/queue/') && method === 'GET') {
       return jsonResponse(200, {
         generated_at: new Date().toISOString(),
@@ -183,7 +261,20 @@ function mockFetch(
         undo_seconds: 10,
         new_booking_count: newBookingCount,
         new_booking_window_minutes: 10,
+        room_allocation_alerts: [],
         items: queue,
+      });
+    }
+    if (url.includes('/staff/frontdesk/bank-transfers/') && method === 'GET') {
+      return jsonResponse(200, {
+        generated_at: new Date().toISOString(),
+        items: options.bankTransfer ? [bankTransferItem()] : [],
+      });
+    }
+    if (url.includes('/staff/payments/review/') && method === 'GET') {
+      return jsonResponse(200, {
+        generated_at: new Date().toISOString(),
+        results: [],
       });
     }
     if (url.includes('/staff/frontdesk/activity/') && method === 'GET') {
@@ -549,6 +640,94 @@ describe('DashboardPage', () => {
     );
     expect(patchCall).toBeTruthy();
     expect(JSON.parse(String(patchCall?.[1]?.body))).toEqual({ status: 'occupied' });
+  });
+
+  it('surfaces a missed-checkout alert and lets staff record checkout', async () => {
+    const fetchMock = mockFetch({ authenticated: true, roomReleaseAlert: true });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderDashboard();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Room TWIN-1 was not checked out.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Record checkout' }));
+
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(
+          ([input, init]) =>
+            String(input).includes('/staff/rooms/2/check-out/') &&
+            init?.method === 'POST',
+        ),
+      ).toBe(true);
+    });
+  });
+
+  it('submits room hold times in the configured hotel timezone', async () => {
+    const fetchMock = mockFetch({ authenticated: true, roomReleaseAlert: true });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderDashboard();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Extend / hold' }),
+    );
+    await user.type(screen.getByLabelText('Reason for hold'), 'Late checkout');
+    fireEvent.change(screen.getByLabelText('Expected release (hotel local time)'), {
+      target: { value: '2030-01-03T18:00' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Save hold' }));
+
+    await waitFor(() => {
+      const holdCall = fetchMock.mock.calls.find(
+        ([input, init]) =>
+          String(input).includes('/staff/rooms/2/hold/') && init?.method === 'POST',
+      );
+      expect(holdCall).toBeTruthy();
+      expect(JSON.parse(String(holdCall?.[1]?.body))).toEqual({
+        reason: 'Late checkout',
+        expected_release_at: '2030-01-03T15:00:00.000Z',
+      });
+    });
+  });
+
+  it('confirms a bank transfer with the bank reference and amount', async () => {
+    const fetchMock = mockFetch({ authenticated: true, bankTransfer: true });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    renderDashboard();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Bank transfers' }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: /View proof/ }),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Bank reference'), 'BNK123');
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(([input, init]) => {
+        if (
+          !String(input).includes('/staff/frontdesk/actions/') ||
+          init?.method !== 'POST'
+        ) {
+          return false;
+        }
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return body.bank_reference === 'BNK123';
+      });
+      expect(call).toBeTruthy();
+      expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({
+        entity_type: 'booking',
+        entity_id: 41,
+        action: 'confirm',
+        bank_reference: 'BNK123',
+        amount: 19400,
+      });
+    });
   });
 
   it('clears only the app caches when staff sign out', async () => {

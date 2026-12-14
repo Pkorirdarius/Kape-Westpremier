@@ -31,6 +31,7 @@ export const queryKeys = {
   conferenceAvailability: (params?: { date?: string; session?: string }) =>
     ['conference-availability', params ?? {}] as const,
   gymAvailability: (date?: string) => ['gym-availability', date ?? 'today'] as const,
+  gymDayPass: (reference: string) => ['gym-day-pass', reference] as const,
   paymentMethods: ['payment-methods'] as const,
   payment: (reference: string) => ['payment', reference] as const,
   staffMe: ['staff', 'me'] as const,
@@ -38,9 +39,29 @@ export const queryKeys = {
   staffRooms: ['staff', 'rooms'] as const,
   frontDeskQueue: ['frontdesk', 'queue'] as const,
   frontDeskActivity: (limit: number) => ['frontdesk', 'activity', limit] as const,
+  bankTransferQueue: (status?: string, proof?: string) =>
+    ['frontdesk', 'bank-transfers', status ?? '', proof ?? ''] as const,
+  paymentReviewQueue: ['staff', 'payments', 'review'] as const,
+  refundPreview: (reference: string) =>
+    ['staff', 'payments', reference, 'refund-preview'] as const,
   staffOverview: (date: string) => ['staff', 'reports', 'overview', date] as const,
   occupancyReport: (start: string, end: string) =>
     ['staff', 'reports', 'occupancy', start, end] as const,
-  paymentReport: (start: string, end: string) =>
-    ['staff', 'reports', 'payments', start, end] as const,
+  paymentReport: (
+    start: string,
+    end: string,
+    preset?: string,
+    provider?: string,
+    status?: string,
+  ) =>
+    [
+      'staff',
+      'reports',
+      'payments',
+      start,
+      end,
+      preset ?? '',
+      provider ?? '',
+      status ?? '',
+    ] as const,
 } as const;

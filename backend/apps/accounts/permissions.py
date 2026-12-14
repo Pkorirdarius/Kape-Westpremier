@@ -27,7 +27,25 @@ class IsDirectorOrDataManager(RolePermission):
 
 
 class CanManageBookings(RolePermission):
-    roles = (UserRole.DIRECTOR, UserRole.DATA_MANAGER, UserRole.FRONT_DESK)
+    roles = (UserRole.DIRECTOR, UserRole.DATA_MANAGER, UserRole.FRONT_DESK, UserRole.CASHIER)
+
+
+class CanAccessFrontDesk(RolePermission):
+    roles = (
+        UserRole.DIRECTOR,
+        UserRole.DATA_MANAGER,
+        UserRole.FRONT_DESK,
+        UserRole.CASHIER,
+        UserRole.FINANCE,
+    )
+
+
+class CanConfirmBankTransfer(RolePermission):
+    roles = (UserRole.FRONT_DESK, UserRole.CASHIER, UserRole.FINANCE, UserRole.DIRECTOR)
+
+
+class CanManageFinance(RolePermission):
+    roles = (UserRole.DIRECTOR, UserRole.FINANCE)
 
 
 class CanManageContent(RolePermission):
@@ -47,7 +65,7 @@ class CanManageFacilities(RolePermission):
 
 
 class CanExportGuestData(RolePermission):
-    roles = (UserRole.DIRECTOR, UserRole.DATA_MANAGER)
+    roles = (UserRole.DIRECTOR, UserRole.DATA_MANAGER, UserRole.FINANCE)
 
 
 class CanManageSystem(RolePermission):
