@@ -2,7 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { gotoApp } from './helpers';
 import { installApiMocks } from './mocks';
 
-const LIGATURE_PATTERNS = [/[a-z]+_[a-z_]+/, /(^|\s)[A-Z_]{4,}(\s|$)/m];
+// A leaked Material Symbols ligature is a lowercase name with underscores
+// (for example `square_foot`). Uppercase navigation labels such as FACILITIES
+// are legitimate body text and must not fail this check.
+const LIGATURE_PATTERNS = [/[a-z]+_[a-z_]+/];
 
 async function expectNoLigatureText(page: Page): Promise<void> {
   const text = await page.locator('body').innerText();
@@ -27,7 +30,9 @@ test.describe('room imagery and inline icons', () => {
     await expectBedFirst(page, 'superior', '/images/room-superior-3.webp');
     await expectBedFirst(page, 'deluxe', '/images/room-deluxe-2.webp');
     await expectNoLigatureText(page);
-    await expect(page.getByText('Ironing Facilities')).toHaveCount(4);
+    // Each room card renders the amenity inside a wrapper span, so getByText
+    // matches two nested elements per card. Assert on cards, not raw matches.
+    await expect(page.locator('article').filter({ hasText: 'Ironing Facilities' })).toHaveCount(4);
     await expect(page.getByText('Ironing box')).toHaveCount(0);
   });
 
@@ -39,7 +44,7 @@ test.describe('room imagery and inline icons', () => {
     await expectBedFirst(page, 'superior', '/images/room-superior-3.webp');
     await expectBedFirst(page, 'deluxe', '/images/room-deluxe-2.webp');
     await expectNoLigatureText(page);
-    await expect(page.getByText('Vifaa vya kupasia')).toHaveCount(4);
+    await expect(page.locator('article').filter({ hasText: 'Vifaa vya kupasia' })).toHaveCount(4);
     await expect(page.getByText('Sanduku la pasi')).toHaveCount(0);
   });
 
@@ -63,8 +68,8 @@ test.describe('Deluxe feature row layout', () => {
       await gotoApp(page, '/rooms');
 
       const deluxe = page.locator('article#deluxe');
-      const label = deluxe.getByText('Spacious room and bathroom').first();
-      const row = label.locator('..');
+      const label = deluxe.getByText('Spacious room and bathroom', { exact: true });
+      const row = label.locator('xpath=..');
       const iconBox = row.locator('.amenity-icon-box');
 
       await expect(iconBox).toBeVisible();

@@ -1,4 +1,9 @@
-import type { CSSProperties } from 'react';
+import {
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
+  type SVGProps,
+} from 'react';
 import {
   Accessibility,
   AlertCircle,
@@ -261,6 +266,85 @@ export interface IconProps extends IconBaseProps {
   filled?: boolean;
 }
 
+/*
+ * Prerendered pages keep a compact, correctly sized slot for every icon and
+ * hydrate the real inline SVG only in the browser. Inline path data accounted
+ * for ~41 KiB of the home page HTML (89 icons); deferred icon markup keeps the
+ * crawler snapshot small without hiding any guest-facing text or deferring the
+ * interactive bundle. `useSyncExternalStore` guarantees the server snapshot is
+ * used during hydration, so there is no markup mismatch, and the client
+ * snapshot swaps the slots for SVGs immediately afterwards.
+ */
+const subscribeToClient = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
+function useHydratedIcon() {
+  return useSyncExternalStore(
+    subscribeToClient,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
+}
+
+function iconSlot({
+  className,
+  size,
+  style,
+  label,
+  'aria-hidden': ariaHidden,
+}: IconBaseProps): ReactNode {
+  const dimension = typeof size === 'number' ? `${size}px` : size;
+  return (
+    <span
+      aria-hidden={ariaHidden ?? (label ? undefined : true)}
+      aria-label={label}
+      role={label ? 'img' : undefined}
+      className={className}
+      data-icon-slot=""
+      style={{
+        display: 'inline-block',
+        flexShrink: 0,
+        width: dimension,
+        height: dimension,
+        ...style,
+      }}
+    />
+  );
+}
+
+/**
+ * Same hydration-deferred treatment for the handful of hand-written brand
+ * SVGs (social icons, floating WhatsApp button) that do not come from Lucide.
+ */
+export function DeferredGraphic({
+  width,
+  height,
+  children,
+  ...props
+}: SVGProps<SVGSVGElement> & { width: number | string; height: number | string }) {
+  if (!useHydratedIcon()) {
+    return (
+      <span
+        data-icon-slot=""
+        aria-hidden="true"
+        style={{
+          display: 'inline-block',
+          flexShrink: 0,
+          width: `${width}px`,
+          height: `${height}px`,
+        }}
+      />
+    );
+  }
+
+  return (
+    <svg width={width} height={height} {...props}>
+      {children}
+    </svg>
+  );
+}
+
 /**
  * Render an inline SVG icon for a Material Symbols name.
  *
@@ -281,6 +365,10 @@ export function Icon({
     MATERIAL_ICON_MAP[name as MaterialIconName] ??
     AMENITY_ICONS[name as AmenityKey] ??
     FALLBACK_ICON;
+
+  if (!useHydratedIcon()) {
+    return iconSlot({ className, size, style, label, 'aria-hidden': ariaHidden });
+  }
 
   return (
     <Component
@@ -311,6 +399,16 @@ export function AmenityIcon({
   style,
 }: AmenityIconProps) {
   const Component = AMENITY_ICONS[name] ?? FALLBACK_ICON;
+
+  if (!useHydratedIcon()) {
+    return iconSlot({
+      className,
+      size,
+      style,
+      label,
+      'aria-hidden': label ? undefined : true,
+    });
+  }
 
   return (
     <Component
