@@ -2,14 +2,14 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-hotel}
-      POSTGRES_USER: ${POSTGRES_USER:-hotel}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hotel}
+    # The database must read the same .env.staging as web and worker. Compose
+    # interpolation does not see another service's env_file, so do not use
+    # ${POSTGRES_PASSWORD:-...} here: it silently creates a different password.
+    env_file: .env.staging
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hotel} -d ${POSTGRES_DB:-hotel}"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER:-hotel}\" -d \"$${POSTGRES_DB:-hotel}\""]
       interval: 5s
       timeout: 5s
       retries: 20
