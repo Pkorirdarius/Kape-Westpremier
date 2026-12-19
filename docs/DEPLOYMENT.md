@@ -288,12 +288,36 @@ header:
   (`'unsafe-inline'` scripts/styles and `img-src https:`) because the built-in
   admin needs them.
 
+The static host also sends `Strict-Transport-Security` (one year,
+`includeSubDomains; preload`), `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: strict-origin-when-cross-origin` and a restrictive
+`Permissions-Policy` (camera, microphone, geolocation, payment, USB, motion
+sensors and XR are disabled). The frontend has no submission endpoint of its
+own, so disabling those features cannot affect booking or payment flows.
+
 No `report-uri` or `report-to` collector is configured yet, so violations show
-in browser developer tools until a collector is chosen. Keep the headers
-report-only through staging and early production, review violations (especially
-admin pages and the map iframe), then switch to enforcing headers in a separate
-release. Tests assert the report-only headers and the absence of the enforcing
-header; CI evidence: [45782053634](https://github.com/Pkorirdarius/Kalya_Hotel_mangement_App/actions/runs/45782053634).
+in browser developer tools until a collector is chosen. Before switching CSP to
+enforcement, review these known gaps:
+
+1. **`connect-src` does not include the API origin.** A cross-origin
+   `VITE_API_URL` (the normal production setup) returns `https://api.<domain>`,
+   which is not in `connect-src 'self' https://plausible.io`. Every booking,
+   lookup and payment request will be reported until the live API origin is
+   added. This is the main blocker to enforcement.
+2. **Map iframe subresources.** `frame-src` allows `www.google.com` and
+   `maps.google.com`, but the embedded map also loads scripts and images from
+   `maps.gstatic.com` / `googleusercontent.com`. Those are governed by the
+   iframe's own policy, but check the console for any top-level requests.
+3. **Inline styles.** `style-src` deliberately allows `'unsafe-inline'` for
+   prerendered `style` attributes (image positions, icon slots). Do not remove
+   it without moving those styles into CSS.
+4. **No reporting endpoint.** Choose a collector before relying on violation
+   counts to sign off enforcement.
+
+Keep the CSP header report-only through staging and early production, then
+switch to enforcing in a separate release. Tests assert the report-only header
+and the absence of the enforcing header; CI evidence:
+[45782053634](https://github.com/Pkorirdarius/Kalya_Hotel_mangement_App/actions/runs/45782053634).
 
 ### Choosing `NUM_PROXIES`
 
