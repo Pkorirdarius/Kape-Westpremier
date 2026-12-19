@@ -9,6 +9,14 @@ from .base import *  # noqa: F401,F403
 
 DEBUG = False
 
+# The schema and Swagger UI are not part of the guest or staff product. Hide
+# them by default; a deployment may opt in explicitly, but then only staff can
+# read them.
+API_DOCS_ENABLED = env.bool("API_DOCS_ENABLED", default=False)  # noqa: F405
+SPECTACULAR_SETTINGS["SERVE_PERMISSIONS"] = [  # noqa: F405
+    "rest_framework.permissions.IsAdminUser"
+]
+
 # Never allow seeded demo accounts in production, even if the environment says
 # otherwise. Real staff accounts are created by a named administrator.
 ALLOW_DEMO_USERS = False

@@ -36,10 +36,22 @@ urlpatterns = [
     path("api/v1/staff/marketing/", include("apps.notifications.staff_urls")),
     path("api/v1/staff/frontdesk/", include("apps.frontdesk.urls")),
     path("api/v1/staff/reports/", include("apps.integrations.staff_urls")),
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path(
-        "api/docs/",
-        SpectacularSwaggerView.as_view(url_name="schema"),
-        name="swagger-ui",
-    ),
 ]
+
+
+def api_docs_patterns(enabled: bool) -> list:
+    """Schema/Swagger are opt-in; production disables them by default."""
+
+    if not enabled:
+        return []
+    return [
+        path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+        path(
+            "api/docs/",
+            SpectacularSwaggerView.as_view(url_name="schema"),
+            name="swagger-ui",
+        ),
+    ]
+
+
+urlpatterns += api_docs_patterns(getattr(settings, "API_DOCS_ENABLED", True))

@@ -306,6 +306,10 @@ REST_FRAMEWORK = {
     "URL_FORMAT_OVERRIDE": None,
 }
 
+# Public API schema/docs are a development convenience. Production turns them
+# off by default (see prod.py) so the live API surface is not advertised.
+API_DOCS_ENABLED = env.bool("API_DOCS_ENABLED", default=True)
+
 SPECTACULAR_SETTINGS = {
     "TITLE": f"{HOTEL['NAME']} API",
     "DESCRIPTION": "Bilingual hotel website, booking and front desk API.",
