@@ -436,7 +436,8 @@ CARD_CONSUMER_KEY = env("CARD_CONSUMER_KEY", default="")
 CARD_CONSUMER_SECRET = env("CARD_CONSUMER_SECRET", default="")
 CARD_CALLBACK_SECRET = env("CARD_CALLBACK_SECRET", default="")
 # Hosted checkout: all gateway configuration is env-only. The IPN URL registered
-# with the gateway includes CARD_CALLBACK_SECRET as a path segment.
+# with the gateway is plain; CARD_CALLBACK_SECRET verifies the gateway's HMAC
+# signature header and is never placed in a URL.
 CARD_IPN_ID = env("CARD_IPN_ID", default="")
 CARD_CALLBACK_URL = env(
     "CARD_CALLBACK_URL",

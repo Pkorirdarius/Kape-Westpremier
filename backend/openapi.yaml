@@ -948,48 +948,12 @@ paths:
       description: |-
         Signed hosted-checkout IPN.
 
-        Authentication is a secret path segment/header plus an HMAC over the exact
-        request body. Responses stay generic; details go to the append-only event
-        log. The body is only a trigger: settlement always re-queries the gateway.
-      parameters:
-      - in: query
-        name: X-Callback-Secret
-        schema:
-          type: string
-      - in: query
-        name: secret
-        schema:
-          type: string
-      tags:
-      - webhooks
-      security:
-      - {}
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WebhookAck'
-          description: ''
-  /api/v1/payments/webhooks/card/ipn/{secret}/:
-    post:
-      operationId: v1_payments_webhooks_card_ipn_secret_create
-      description: Same signed IPN handler, with a distinct schema operation id.
-      parameters:
-      - in: header
-        name: X-Callback-Secret
-        schema:
-          type: string
-      - in: path
-        name: secret
-        schema:
-          type: string
-        required: true
-      - in: query
-        name: secret
-        schema:
-          type: string
-        required: true
+        Authentication is an HMAC over the exact request body, sent by the gateway
+        in its signature header and verified with ``CARD_CALLBACK_SECRET``. No secret
+        is placed in the URL or a custom header: URLs are logged by proxies, and the
+        HMAC already proves possession of the secret while protecting body integrity.
+        Responses stay generic; details go to the append-only event log. The body is
+        only a trigger: settlement always re-queries the gateway.
       tags:
       - webhooks
       security:
@@ -1005,8 +969,8 @@ paths:
     post:
       operationId: v1_payments_webhooks_mpesa_create
       parameters:
-      - in: query
-        name: secret
+      - in: header
+        name: X-Callback-Secret
         schema:
           type: string
       tags:

@@ -83,8 +83,8 @@ def enforce_production_payment_settings(
         )
 
     # Safaricom does not sign callbacks, so production needs at least one way to
-    # reject forgeries: the shared secret embedded in the callback URL or the
-    # Safaricom IP allow-list (ideally both).
+    # reject forgeries: the shared secret in the X-Callback-Secret header (when
+    # a proxy can inject it) or the Safaricom IP allow-list (ideally both).
     if not mpesa_callback_secret.strip() and not tuple(mpesa_allowed_ips):
         raise ImproperlyConfigured(
             "Set MPESA_CALLBACK_SECRET and/or MPESA_ALLOWED_IPS in production. "

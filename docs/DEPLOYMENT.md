@@ -102,13 +102,32 @@ MPESA_C2B_CONFIRMATION_URL=https://api.example.com/api/v1/payments/webhooks/mpes
 register with Safaricom; verify them in the Daraja portal before enabling C2B.
 Keep `MPESA_C2B_ENABLED=false` until those URLs are registered.
 
+#### Callback secret transport (provider-side change)
+
+Callback secrets are no longer accepted in query strings or path segments:
+proxies and gateway logs record URLs. Only two authentication methods remain:
+
+- **M-Pesa (unsigned callbacks):** the shared secret in the `X-Callback-Secret`
+  request header, or an `MPESA_ALLOWED_IPS` allow-list of Safaricom source IPs.
+  Daraja cannot set custom headers on its callbacks, so production must use the
+  IP allow-list (optionally with a proxy that injects the header). Register the
+  plain `MPESA_CALLBACK_URL` shown above — do **not** append `?secret=...`.
+- **Card IPN:** the provider's HMAC signature header (for example
+  `X-Pesapal-Signature`), verified with `CARD_CALLBACK_SECRET`. No separate
+  secret header or path segment is needed. Register the plain
+  `CARD_CALLBACK_URL`; `manage.py register_card_ipn` does this via the gateway
+  API and returns the IPN id.
+
+Verify both callback paths with a low-value sandbox transaction before go-live;
+unsigned M-Pesa callbacks from an unexpected IP are rejected with HTTP 403.
+
 If cards are enabled, set `CARD_GATEWAY` to the real provider (not `stub`) and
 provide `CARD_BASE_URL`, `CARD_CONSUMER_KEY`, `CARD_CONSUMER_SECRET`,
 `CARD_CALLBACK_SECRET`, `CARD_CALLBACK_URL`, `CARD_RETURN_URL`,
 `CARD_CANCEL_URL` and the registered `CARD_IPN_ID`. The production guard refuses
 to start while cards are enabled with `CARD_GATEWAY=stub`.
 
-Register the exact signed IPN URL before enabling `PAYMENTS_CARD_ENABLED=true`:
+Register the plain signed IPN URL before enabling `PAYMENTS_CARD_ENABLED=true`:
 
 ```bash
 python manage.py register_card_ipn

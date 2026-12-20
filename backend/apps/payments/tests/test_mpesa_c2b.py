@@ -231,14 +231,18 @@ def test_c2b_validation_requires_a_secret_when_configured(api, settings):
     body = _payload(payment, transaction_id="TRANSACTION-SECRET")
 
     denied = api.post(
-        f"{VALIDATION_URL}?secret=wrong", body, format="json"
+        VALIDATION_URL, body, format="json", HTTP_X_CALLBACK_SECRET="wrong"
     )
     accepted = api.post(
         VALIDATION_URL, body, format="json", HTTP_X_CALLBACK_SECRET="expected-secret"
     )
+    leaked = api.post(
+        f"{VALIDATION_URL}?secret=expected-secret", body, format="json"
+    )
 
     assert denied.status_code == 403
     assert accepted.status_code == 200
+    assert leaked.status_code == 403
     assert PaymentWebhookEvent.objects.count() == 1
 
 

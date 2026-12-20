@@ -2,8 +2,9 @@
 
 Run this after setting CARD_BASE_URL, CARD_CONSUMER_KEY, CARD_CONSUMER_SECRET,
 CARD_CALLBACK_URL and CARD_CALLBACK_SECRET. It makes one gateway call and never
-prints credentials. Register the exact URL with the secret path segment in the
-gateway dashboard as well; this command returns the IPN id used on order requests.
+prints credentials. The registered URL contains no secret: the gateway's HMAC
+signature header authenticates the IPN. Register the same plain URL in the
+gateway dashboard; this command returns the IPN id used on order requests.
 """
 
 from __future__ import annotations
@@ -32,6 +33,6 @@ class Command(BaseCommand):
             ) from exc
         self.stdout.write(
             self.style.SUCCESS(
-                f"IPN registered for {url}/<secret>. Set CARD_IPN_ID={ipn_id}"
+                f"IPN registered for {url}/. Set CARD_IPN_ID={ipn_id}"
             )
         )

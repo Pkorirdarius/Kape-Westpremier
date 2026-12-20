@@ -2,7 +2,6 @@ from django.urls import path
 
 from .views import (
     BookingPaymentInitiateView,
-    CardIpnSecretView,
     CardIpnView,
     CardPaymentStatusView,
     CardWebhookView,
@@ -46,11 +45,6 @@ urlpatterns = [
     ),
     path("webhooks/card/", CardWebhookView.as_view(), name="card-webhook"),
     path("webhooks/card/ipn/", CardIpnView.as_view(), name="card-ipn"),
-    path(
-        "webhooks/card/ipn/<str:secret>/",
-        CardIpnSecretView.as_view(),
-        name="card-ipn-secret",
-    ),
     path(
         "card/<uuid:public_id>/status/",
         CardPaymentStatusView.as_view(),

@@ -49,19 +49,15 @@ def _signed_ipn(
     payload: dict,
     *,
     secret: str = SECRET,
-    use_path: bool = True,
-    header_secret: bool = False,
     signature: str | None = None,
 ):
+    """Post an IPN to the plain URL; auth comes only from the body HMAC."""
+
     body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     if signature is None:
         signature = hmac.new(secret.encode(), body.encode(), hashlib.sha256).hexdigest()
+    headers = {"HTTP_X_CALLBACK_SIGNATURE": signature} if signature else {}
     url = "/api/v1/payments/webhooks/card/ipn/"
-    if use_path:
-        url = f"{url}{secret}/"
-    headers = {"HTTP_X_CALLBACK_SIGNATURE": signature}
-    if header_secret:
-        headers["HTTP_X_CALLBACK_SECRET"] = secret
     return api.post(url, data=body, content_type="application/json", **headers)
 
 
@@ -149,15 +145,15 @@ def test_signed_ipn_settles_once_from_verified_status(
     ).exists()
 
 
-def test_ipn_secret_header_is_supported(api, booking_payload, settings, monkeypatch):
+def test_signed_ipn_needs_no_url_or_custom_secret_header(
+    api, booking_payload, settings, monkeypatch
+):
     settings.CARD_CALLBACK_SECRET = SECRET
     _reference, payment = _create_payment(api, booking_payload)
     _mock_status(monkeypatch, lambda item: _success_result(item))
 
     response = _signed_ipn(
-        api, _ipn_body(payment, NotificationId="notification-header"),
-        use_path=False,
-        header_secret=True,
+        api, _ipn_body(payment, NotificationId="notification-header")
     )
 
     assert response.status_code == 200
@@ -165,11 +161,30 @@ def test_ipn_secret_header_is_supported(api, booking_payload, settings, monkeypa
     assert payment.status == Payment.Status.SUCCEEDED
 
 
+def test_ipn_secret_in_url_is_ignored(api, booking_payload, settings, monkeypatch):
+    settings.CARD_CALLBACK_SECRET = SECRET
+    _reference, payment = _create_payment(api, booking_payload)
+    calls = _mock_status(monkeypatch, lambda item: _success_result(item))
+    body = json.dumps(_ipn_body(payment), sort_keys=True, separators=(",", ":"))
+
+    response = api.post(
+        f"/api/v1/payments/webhooks/card/ipn/?secret={SECRET}",
+        data=body,
+        content_type="application/json",
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "accepted"}
+    assert calls == []
+    payment.refresh_from_db()
+    assert payment.status == Payment.Status.PENDING
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
         {"signature": "deadbeef"},
-        {"use_path": False},  # no secret in path or header
+        {"signature": ""},  # no signature header at all
     ],
 )
 def test_unsigned_or_wrongly_signed_ipn_is_ignored(

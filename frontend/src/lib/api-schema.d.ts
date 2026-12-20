@@ -654,28 +654,14 @@ export interface paths {
         /**
          * @description Signed hosted-checkout IPN.
          *
-         *     Authentication is a secret path segment/header plus an HMAC over the exact
-         *     request body. Responses stay generic; details go to the append-only event
-         *     log. The body is only a trigger: settlement always re-queries the gateway.
+         *     Authentication is an HMAC over the exact request body, sent by the gateway
+         *     in its signature header and verified with ``CARD_CALLBACK_SECRET``. No secret
+         *     is placed in the URL or a custom header: URLs are logged by proxies, and the
+         *     HMAC already proves possession of the secret while protecting body integrity.
+         *     Responses stay generic; details go to the append-only event log. The body is
+         *     only a trigger: settlement always re-queries the gateway.
          */
         post: operations["v1_payments_webhooks_card_ipn_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/payments/webhooks/card/ipn/{secret}/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Same signed IPN handler, with a distinct schema operation id. */
-        post: operations["v1_payments_webhooks_card_ipn_secret_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4799,10 +4785,7 @@ export interface operations {
     };
     v1_payments_webhooks_card_ipn_create: {
         parameters: {
-            query?: {
-                "X-Callback-Secret"?: string;
-                secret?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -4819,37 +4802,12 @@ export interface operations {
             };
         };
     };
-    v1_payments_webhooks_card_ipn_secret_create: {
+    v1_payments_webhooks_mpesa_create: {
         parameters: {
-            query: {
-                secret: string;
-            };
+            query?: never;
             header?: {
                 "X-Callback-Secret"?: string;
             };
-            path: {
-                secret: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WebhookAck"];
-                };
-            };
-        };
-    };
-    v1_payments_webhooks_mpesa_create: {
-        parameters: {
-            query?: {
-                secret?: string;
-            };
-            header?: never;
             path?: never;
             cookie?: never;
         };

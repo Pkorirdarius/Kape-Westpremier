@@ -85,12 +85,14 @@ def _simulation_enabled() -> bool:
 
 
 def _callback_authorised(request, *, secret: str, allowed_ips=()) -> None:
-    """Reject unsigned M-Pesa/card callbacks before any payment state changes."""
+    """Reject unsigned M-Pesa/card callbacks before any payment state changes.
+
+    The shared secret travels only in the ``X-Callback-Secret`` header. URLs are
+    logged by proxies and analytics, so query/path secrets are never accepted.
+    """
 
     if secret:
-        supplied = request.headers.get("X-Callback-Secret") or request.query_params.get(
-            "secret", ""
-        )
+        supplied = request.headers.get("X-Callback-Secret", "")
         if not hmac.compare_digest(str(supplied), str(secret)):
             raise PermissionDenied("Invalid callback secret.")
     if allowed_ips and request.META.get("REMOTE_ADDR", "") not in allowed_ips:
@@ -274,7 +276,14 @@ class MpesaWebhookView(APIView):
         tags=["webhooks"],
         request=None,
         responses={200: None},
-        parameters=[OpenApiParameter("secret", str, required=False)],
+        parameters=[
+            OpenApiParameter(
+                "X-Callback-Secret",
+                str,
+                OpenApiParameter.HEADER,
+                required=False,
+            )
+        ],
     )
     def post(self, request):
         _callback_authorised(
@@ -369,9 +378,12 @@ class CardWebhookView(APIView):
 class CardIpnView(APIView):
     """Signed hosted-checkout IPN.
 
-    Authentication is a secret path segment/header plus an HMAC over the exact
-    request body. Responses stay generic; details go to the append-only event
-    log. The body is only a trigger: settlement always re-queries the gateway.
+    Authentication is an HMAC over the exact request body, sent by the gateway
+    in its signature header and verified with ``CARD_CALLBACK_SECRET``. No secret
+    is placed in the URL or a custom header: URLs are logged by proxies, and the
+    HMAC already proves possession of the secret while protecting body integrity.
+    Responses stay generic; details go to the append-only event log. The body is
+    only a trigger: settlement always re-queries the gateway.
     """
 
     authentication_classes = []
@@ -382,28 +394,16 @@ class CardIpnView(APIView):
         tags=["webhooks"],
         request=None,
         responses=WebhookAckSerializer,
-        parameters=[
-            OpenApiParameter("secret", str, required=False),
-            OpenApiParameter("X-Callback-Secret", str, required=False),
-        ],
     )
-    def post(self, request, secret: str = ""):
+    def post(self, request):
         expected = settings.CARD_CALLBACK_SECRET
-        supplied = (
-            secret
-            or request.headers.get("X-Callback-Secret")
-            or request.query_params.get("secret", "")
-        )
-        secret_valid = bool(
-            expected and supplied and hmac.compare_digest(str(supplied), str(expected))
-        )
         payload = {}
         try:
             payload = json.loads(request.body or b"{}")
         except (ValueError, UnicodeDecodeError):
             payload = {}
         signature_valid = False
-        if secret_valid:
+        if expected:
             try:
                 provider = get_configured_provider(Payment.Provider.CARD)
             except ProviderDisabled:
@@ -418,7 +418,7 @@ class CardIpnView(APIView):
         if not signature_valid:
             record_security_event(
                 kind="invalid_card_ipn_signature",
-                detail="A card IPN failed secret or HMAC verification.",
+                detail="A card IPN failed HMAC verification.",
             )
             return Response({"status": "accepted"})
 
@@ -430,26 +430,6 @@ class CardIpnView(APIView):
                 detail="A signed card IPN did not contain a usable event id.",
             )
         return Response({"status": "accepted"})
-
-
-@method_decorator(csrf_exempt, name="dispatch")
-class CardIpnSecretView(CardIpnView):
-    """Same signed IPN handler, with a distinct schema operation id."""
-
-    @extend_schema(
-        tags=["webhooks"],
-        operation_id="v1_payments_webhooks_card_ipn_secret_create",
-        request=None,
-        responses=WebhookAckSerializer,
-        parameters=[
-            OpenApiParameter("secret", str, required=True),
-            OpenApiParameter(
-                "X-Callback-Secret", str, OpenApiParameter.HEADER, required=False
-            ),
-        ],
-    )
-    def post(self, request, secret: str = ""):
-        return super().post(request, secret)
 
 
 @extend_schema(tags=["payments"])

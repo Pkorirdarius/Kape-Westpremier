@@ -188,16 +188,28 @@ def test_mpesa_callback_requires_secret_when_configured(
     )
 
     rejected = api.post(
-        "/api/v1/payments/webhooks/mpesa/?secret=wrong", payload, format="json"
+        "/api/v1/payments/webhooks/mpesa/",
+        payload,
+        format="json",
+        HTTP_X_CALLBACK_SECRET="wrong",
     )
     assert rejected.status_code == 403
 
     accepted = api.post(
+        "/api/v1/payments/webhooks/mpesa/",
+        payload,
+        format="json",
+        HTTP_X_CALLBACK_SECRET="expected-secret",
+    )
+    assert accepted.status_code == 200
+
+    # A secret in the URL must never authenticate a callback.
+    leaked = api.post(
         "/api/v1/payments/webhooks/mpesa/?secret=expected-secret",
         payload,
         format="json",
     )
-    assert accepted.status_code == 200
+    assert leaked.status_code == 403
 
 
 def test_mpesa_callback_requires_an_allowed_source_ip(
