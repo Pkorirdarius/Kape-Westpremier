@@ -184,7 +184,7 @@ export function GymPage() {
             </div>
           </div>
           <img
-            src="https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1400&q=85"
+            src="/images/gym-hero.webp"
             alt={t('gym.heroAlt')}
             className="aspect-[5/4] w-full rounded-[28px] object-cover shadow-lift"
             fetchPriority="high"

@@ -24,7 +24,7 @@ const FACILITIES = [
   },
   {
     to: '/dining?venue=coffee',
-    image: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1400&q=85',
+    image: '/images/cafe-interior.webp',
     alt: 'home.facilities.coffeeAlt',
     pillClass: 'bg-cream/95 text-forest',
     pillIcon: 'circle',
@@ -54,7 +54,7 @@ const FACILITIES = [
   },
   {
     to: '/gym',
-    image: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1400&q=85',
+    image: '/images/gym-hero.webp',
     alt: 'facilities.gymCardAlt',
     pillClass: 'bg-cream/95 text-forest',
     pillIcon: 'fitness_center',
