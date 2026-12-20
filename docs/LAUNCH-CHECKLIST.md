@@ -15,7 +15,10 @@ Brand values live in exactly three places:
 
 Update all three, then run `npm run check:brand` from `frontend/`. Production
 also refuses to start while the unconfirmed phone/email/address/map placeholders
-remain (see `backend/apps/common/production.py`).
+remain (see `backend/apps/common/production.py`). Frontend review flags stay on
+until the hotel signs off and the matching `VITE_HOTEL_LOCATION_CONFIRMED`,
+`VITE_HOTEL_CONTACT_CONFIRMED` or `VITE_HOTEL_SOCIAL_CONFIRMED` build value is
+set to `true`; clearing a value does not clear the flag.
 
 ## 1. P0 — must be closed before launch
 
