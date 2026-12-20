@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { ApiConfigNotice } from './components/ApiConfigNotice';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { ScrollToTop, RouteAnalytics } from './components/Page';
@@ -30,6 +31,7 @@ function SiteLayout() {
   return (
     <>
       <Header />
+      <ApiConfigNotice />
       <main id="main">
         <Suspense fallback={<RouteFallback />}>
           <Outlet />

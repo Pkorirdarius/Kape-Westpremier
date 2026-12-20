@@ -18,6 +18,10 @@ const entries: Record<string, Entry> = {
   'common.learnMore': { en: 'Learn more', sw: 'Jifunze zaidi' },
   'common.loading': { en: 'Loading…', sw: 'Inapakia…' },
   'common.contactUs': { en: 'Contact us', sw: 'Wasiliana nasi' },
+  'common.apiConfig': {
+    en: 'This site cannot reach the hotel API. Ask ICT to set VITE_API_URL to the HTTPS backend address before publishing.',
+    sw: 'Tovuti haiwezi kufikia API ya hoteli. Mwambie ICT aweke VITE_API_URL kwa anwani ya HTTPS ya seva kabla ya kuchapisha.',
+  },
   'common.from': { en: 'From', sw: 'Kuanzia' },
   'common.perNight': { en: 'per night', sw: 'kwa usiku' },
   'common.freeCancellation': { en: 'Free cancellation', sw: 'Kughairi bila malipo' },

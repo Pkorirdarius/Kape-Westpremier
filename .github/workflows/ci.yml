@@ -148,6 +148,9 @@ jobs:
         run: npm run check
       - name: Production build
         working-directory: frontend
+        env:
+          # Non-secret placeholder: the E2E suite mocks all API responses.
+          VITE_API_URL: https://api.example.test/api/v1
         run: npm run build
 
   e2e:
@@ -168,6 +171,9 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Production build
         working-directory: frontend
+        env:
+          # Non-secret placeholder: the E2E suite mocks all API responses.
+          VITE_API_URL: https://api.example.test/api/v1
         run: npm run build
       - name: Playwright specs a-g
         working-directory: frontend

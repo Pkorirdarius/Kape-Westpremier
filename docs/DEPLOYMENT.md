@@ -228,6 +228,14 @@ npm run check
 npm run build
 ```
 
+`npm run build` first runs `scripts/check_api_url.mjs`. Production builds fail
+if `VITE_API_URL` is absent, points to localhost/127.0.0.1, or is not an
+absolute HTTPS URL. CI supplies a non-secret placeholder
+(`https://api.example.test/api/v1`) for its build-only jobs because all E2E API
+responses are mocked. The same check runs at runtime: if a stale bundle still
+contains a bad URL, every guest page shows a bilingual warning and staff login
+refuses to load.
+
 `npm run check` runs typecheck, lint, tests and the brand check. The
 `VITE_HOTEL_*` variables are read both by client code and by `vite.config.ts`,
 so the injected HTML, robots, sitemap and prerendered metadata all use the same
