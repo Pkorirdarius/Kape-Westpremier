@@ -1640,6 +1640,12 @@ export interface components {
             /** Format: date-time */
             undone_at: string | null;
         };
+        /**
+         * @description * `en` - en
+         *     * `sw` - sw
+         * @enum {string}
+         */
+        ApiLanguageEnum: "en" | "sw";
         AvailabilityRow: {
             room_type: string;
             name: string;
@@ -1721,7 +1727,7 @@ export interface components {
             country?: string;
             notes?: string;
             /** @default en */
-            language: components["schemas"]["LanguageF0bEnum"];
+            language: components["schemas"]["ApiLanguageEnum"];
             consent_privacy: boolean;
             /** @default false */
             marketing_consent: boolean;
@@ -1733,7 +1739,7 @@ export interface components {
         };
         BookingPublic: {
             reference: string;
-            status?: components["schemas"]["StatusF4cEnum"];
+            status?: components["schemas"]["BookingStatusEnum"];
             status_display: string;
             room_type: string;
             room_type_name: string;
@@ -1779,6 +1785,17 @@ export interface components {
             readonly latest_payment: components["schemas"]["PaymentSummary"] | null;
             readonly status_events: components["schemas"]["BookingStatusEvent"][];
         };
+        /**
+         * @description * `held` - Held
+         *     * `pending_payment` - Pending payment
+         *     * `pending_confirmation` - Pending confirmation
+         *     * `confirmed` - Confirmed
+         *     * `declined` - Declined
+         *     * `cancelled` - Cancelled
+         *     * `expired` - Expired
+         * @enum {string}
+         */
+        BookingStatusEnum: "held" | "pending_payment" | "pending_confirmation" | "confirmed" | "declined" | "cancelled" | "expired";
         BookingStatusEvent: {
             from_status?: string;
             to_status: string;
@@ -1856,9 +1873,9 @@ export interface components {
             /** Format: email */
             email: string;
             phone: string;
-            language?: components["schemas"]["LanguageCb0Enum"];
+            language?: components["schemas"]["GuestLanguageEnum"];
             notes?: string;
-            status?: components["schemas"]["StatusC66Enum"];
+            status?: components["schemas"]["FacilityStatusEnum"];
             status_display: string;
             /** Format: date-time */
             readonly created_at: string;
@@ -1887,7 +1904,7 @@ export interface components {
             email: string;
             phone: string;
             /** @default en */
-            language: components["schemas"]["LanguageCb0Enum"];
+            language: components["schemas"]["GuestLanguageEnum"];
             notes?: string;
         };
         ConferenceEnquiryCreateResponse: {
@@ -1913,9 +1930,9 @@ export interface components {
             /** Format: email */
             email: string;
             phone: string;
-            language?: components["schemas"]["LanguageCb0Enum"];
+            language?: components["schemas"]["GuestLanguageEnum"];
             notes?: string;
-            status?: components["schemas"]["StatusC66Enum"];
+            status?: components["schemas"]["FacilityStatusEnum"];
             status_display: string;
             /** Format: date-time */
             readonly created_at: string;
@@ -1930,7 +1947,7 @@ export interface components {
             phone?: string;
             topic?: string;
             message: string;
-            status?: components["schemas"]["Status7d7Enum"];
+            status?: components["schemas"]["ContactStatusEnum"];
             /** Format: date-time */
             readonly created_at: string;
         };
@@ -1951,7 +1968,7 @@ export interface components {
             topic?: string;
             message: string;
             /** @default en */
-            language: components["schemas"]["LanguageF0bEnum"];
+            language: components["schemas"]["ApiLanguageEnum"];
         };
         ContactMessageEnvelope: {
             message: components["schemas"]["ContactMessage"];
@@ -1965,11 +1982,18 @@ export interface components {
             topic?: string;
             message: string;
             language?: string;
-            status?: components["schemas"]["Status7d7Enum"];
+            status?: components["schemas"]["ContactStatusEnum"];
             readonly status_display: string;
             /** Format: date-time */
             readonly created_at: string;
         };
+        /**
+         * @description * `new` - New
+         *     * `replied` - Replied
+         *     * `closed` - Closed
+         * @enum {string}
+         */
+        ContactStatusEnum: "new" | "replied" | "closed";
         ContentConfirmationItem: {
             kind: string;
             model: string;
@@ -2036,6 +2060,14 @@ export interface components {
         EscalateResponse: {
             escalated: number;
         };
+        /**
+         * @description * `pending` - Pending
+         *     * `confirmed` - Confirmed
+         *     * `declined` - Declined
+         *     * `cancelled` - Cancelled
+         * @enum {string}
+         */
+        FacilityStatusEnum: "pending" | "confirmed" | "declined" | "cancelled";
         FormGuardCount: {
             form: string;
             reason: string;
@@ -2048,6 +2080,12 @@ export interface components {
             total: number;
             counts: components["schemas"]["FormGuardCount"][];
         };
+        /**
+         * @description * `en` - English
+         *     * `sw` - Kiswahili
+         * @enum {string}
+         */
+        GuestLanguageEnum: "en" | "sw";
         GymAvailability: {
             /** Format: date */
             date: string;
@@ -2065,7 +2103,7 @@ export interface components {
             readonly amount: number;
             payment_method: components["schemas"]["PaymentMethodEnum"];
             payment_method_display: string;
-            status?: components["schemas"]["Status7e1Enum"];
+            status?: components["schemas"]["GymDayPassStatusEnum"];
             status_display: string;
             /** Format: uuid */
             qr_token?: string | null;
@@ -2106,7 +2144,7 @@ export interface components {
             readonly amount: number;
             payment_method: components["schemas"]["PaymentMethodEnum"];
             payment_method_display: string;
-            status?: components["schemas"]["Status7e1Enum"];
+            status?: components["schemas"]["GymDayPassStatusEnum"];
             status_display: string;
             /** Format: uuid */
             qr_token?: string | null;
@@ -2119,13 +2157,29 @@ export interface components {
             /** Format: date-time */
             escalated_at?: string | null;
         };
+        /**
+         * @description * `pending_payment` - Pending payment
+         *     * `pending_confirmation` - Pending confirmation
+         *     * `confirmed` - Confirmed
+         *     * `cancelled` - Cancelled
+         *     * `expired` - Expired
+         * @enum {string}
+         */
+        GymDayPassStatusEnum: "pending_payment" | "pending_confirmation" | "confirmed" | "cancelled" | "expired";
+        /**
+         * @description * `new` - New
+         *     * `contacted` - Contacted
+         *     * `closed` - Closed
+         * @enum {string}
+         */
+        GymEnquiryStatusEnum: "new" | "contacted" | "closed";
         GymMembershipEnquiry: {
             readonly id: number;
             full_name: string;
             phone: string;
             email?: string;
             message?: string;
-            status?: components["schemas"]["GymMembershipEnquiryStatusEnum"];
+            status?: components["schemas"]["GymEnquiryStatusEnum"];
             readonly status_display: string;
             /** Format: date-time */
             readonly created_at: string;
@@ -2135,15 +2189,8 @@ export interface components {
             phone: string;
             email?: string;
             message?: string;
-            status?: components["schemas"]["GymMembershipEnquiryStatusEnum"];
+            status?: components["schemas"]["GymEnquiryStatusEnum"];
         };
-        /**
-         * @description * `new` - New
-         *     * `contacted` - Contacted
-         *     * `closed` - Closed
-         * @enum {string}
-         */
-        GymMembershipEnquiryStatusEnum: "new" | "contacted" | "closed";
         /**
          * @description * `kopoch` - Kopoch Hall
          *     * `attelo` - The Attelo Hall
@@ -2157,18 +2204,6 @@ export interface components {
             database: boolean;
             time: string;
         };
-        /**
-         * @description * `en` - English
-         *     * `sw` - Kiswahili
-         * @enum {string}
-         */
-        LanguageCb0Enum: "en" | "sw";
-        /**
-         * @description * `en` - en
-         *     * `sw` - sw
-         * @enum {string}
-         */
-        LanguageF0bEnum: "en" | "sw";
         /**
          * @description * `classroom` - Classroom
          *     * `boardroom` - Boardroom
@@ -2282,13 +2317,6 @@ export interface components {
             sort_order?: number;
         };
         /**
-         * @description * `mpesa` - M-Pesa
-         *     * `card` - Card
-         *     * `bank_transfer` - Bank transfer
-         * @enum {string}
-         */
-        MethodEnum: "mpesa" | "card" | "bank_transfer";
-        /**
          * @description Base for public forms with optional anti-spam fields.
          *
          *     They are accepted so the OpenAPI schema and generated frontend types stay
@@ -2303,7 +2331,7 @@ export interface components {
             /** @default true */
             consent: boolean;
             /** @default en */
-            language: components["schemas"]["LanguageF0bEnum"];
+            language: components["schemas"]["ApiLanguageEnum"];
             source?: string;
         };
         NewsletterSubscribeResponse: {
@@ -2728,9 +2756,9 @@ export interface components {
             /** Format: email */
             email?: string;
             phone?: string;
-            language?: components["schemas"]["LanguageCb0Enum"];
+            language?: components["schemas"]["GuestLanguageEnum"];
             notes?: string;
-            status?: components["schemas"]["StatusC66Enum"];
+            status?: components["schemas"]["FacilityStatusEnum"];
             status_display?: string;
             /** Format: date-time */
             escalated_at?: string | null;
@@ -2743,7 +2771,7 @@ export interface components {
             topic?: string;
             message?: string;
             language?: string;
-            status?: components["schemas"]["Status7d7Enum"];
+            status?: components["schemas"]["ContactStatusEnum"];
         };
         PatchedGymDayPassStaffRequest: {
             reference?: string;
@@ -2754,7 +2782,7 @@ export interface components {
             email?: string;
             payment_method?: components["schemas"]["PaymentMethodEnum"];
             payment_method_display?: string;
-            status?: components["schemas"]["Status7e1Enum"];
+            status?: components["schemas"]["GymDayPassStatusEnum"];
             status_display?: string;
             /** Format: uuid */
             qr_token?: string | null;
@@ -2769,7 +2797,7 @@ export interface components {
             phone?: string;
             email?: string;
             message?: string;
-            status?: components["schemas"]["GymMembershipEnquiryStatusEnum"];
+            status?: components["schemas"]["GymEnquiryStatusEnum"];
         };
         PatchedLongStayDiscountRequest: {
             rate_plan?: number;
@@ -2877,7 +2905,7 @@ export interface components {
             reason?: string;
         };
         PatchedRoomStatusRequest: {
-            status?: components["schemas"]["StatusE1bEnum"];
+            status?: components["schemas"]["RoomStatusEnum"];
         };
         PatchedRoomTypeStaffRequest: {
             slug?: string;
@@ -3020,10 +3048,10 @@ export interface components {
             last_name?: string;
             phone?: string;
             email?: string;
-            language?: components["schemas"]["LanguageCb0Enum"];
+            language?: components["schemas"]["GuestLanguageEnum"];
             occasion?: string;
             notes?: string;
-            status?: components["schemas"]["StatusC66Enum"];
+            status?: components["schemas"]["FacilityStatusEnum"];
             status_display?: string;
             /** Format: date-time */
             escalated_at?: string | null;
@@ -3032,7 +3060,7 @@ export interface components {
             reference: string;
             purpose: components["schemas"]["PurposeEnum"];
             purpose_display: string;
-            provider: components["schemas"]["ProviderEnum"];
+            provider: components["schemas"]["PaymentProviderEnum"];
             provider_display: string;
             status?: components["schemas"]["PaymentStatusEnum"];
             /** Format: double */
@@ -3057,7 +3085,7 @@ export interface components {
             };
         };
         PaymentInitiateRequest: {
-            method: components["schemas"]["MethodEnum"];
+            method: components["schemas"]["PaymentProviderEnum"];
             phone?: string;
             email?: string;
             idempotency_key?: string;
@@ -3084,6 +3112,13 @@ export interface components {
             bank: unknown;
             sandbox: boolean;
         };
+        /**
+         * @description * `mpesa` - M-Pesa
+         *     * `card` - Card
+         *     * `bank_transfer` - Bank transfer
+         * @enum {string}
+         */
+        PaymentProviderEnum: "mpesa" | "card" | "bank_transfer";
         PaymentReportResponse: {
             results: components["schemas"]["PaymentReportRow"][];
             count: number;
@@ -3152,13 +3187,6 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
-        /**
-         * @description * `mpesa` - M-Pesa
-         *     * `card` - Card
-         *     * `bank_transfer` - Bank transfer
-         * @enum {string}
-         */
-        ProviderEnum: "mpesa" | "card" | "bank_transfer";
         PublicHotelSetting: {
             name?: string;
             tagline?: string;
@@ -3423,10 +3451,16 @@ export interface components {
             readonly number: string;
             readonly room_type: string;
             readonly room_type_name: string;
-            status?: components["schemas"]["StatusE1bEnum"];
+            status?: components["schemas"]["RoomStatusEnum"];
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /**
+         * @description * `free` - Free
+         *     * `occupied` - Occupied
+         * @enum {string}
+         */
+        RoomStatusEnum: "free" | "occupied";
         RoomTypeDetail: {
             slug: string;
             readonly name: string;
@@ -3607,7 +3641,7 @@ export interface components {
         SessionEnum: "breakfast" | "half_day" | "full_day";
         StaffBooking: {
             reference: string;
-            status?: components["schemas"]["StatusF4cEnum"];
+            status?: components["schemas"]["BookingStatusEnum"];
             status_display: string;
             room_type: string;
             room_type_name: string;
@@ -3731,47 +3765,6 @@ export interface components {
             /** Format: int64 */
             data_retention_months?: number;
         };
-        /**
-         * @description * `new` - New
-         *     * `replied` - Replied
-         *     * `closed` - Closed
-         * @enum {string}
-         */
-        Status7d7Enum: "new" | "replied" | "closed";
-        /**
-         * @description * `pending_payment` - Pending payment
-         *     * `pending_confirmation` - Pending confirmation
-         *     * `confirmed` - Confirmed
-         *     * `cancelled` - Cancelled
-         *     * `expired` - Expired
-         * @enum {string}
-         */
-        Status7e1Enum: "pending_payment" | "pending_confirmation" | "confirmed" | "cancelled" | "expired";
-        /**
-         * @description * `pending` - Pending
-         *     * `confirmed` - Confirmed
-         *     * `declined` - Declined
-         *     * `cancelled` - Cancelled
-         * @enum {string}
-         */
-        StatusC66Enum: "pending" | "confirmed" | "declined" | "cancelled";
-        /**
-         * @description * `free` - Free
-         *     * `occupied` - Occupied
-         * @enum {string}
-         */
-        StatusE1bEnum: "free" | "occupied";
-        /**
-         * @description * `held` - Held
-         *     * `pending_payment` - Pending payment
-         *     * `pending_confirmation` - Pending confirmation
-         *     * `confirmed` - Confirmed
-         *     * `declined` - Declined
-         *     * `cancelled` - Cancelled
-         *     * `expired` - Expired
-         * @enum {string}
-         */
-        StatusF4cEnum: "held" | "pending_payment" | "pending_confirmation" | "confirmed" | "declined" | "cancelled" | "expired";
         TableBooking: {
             reference: string;
             venue?: components["schemas"]["VenueEnum"];
@@ -3787,10 +3780,10 @@ export interface components {
             last_name: string;
             phone: string;
             email?: string;
-            language?: components["schemas"]["LanguageCb0Enum"];
+            language?: components["schemas"]["GuestLanguageEnum"];
             occasion?: string;
             notes?: string;
-            status?: components["schemas"]["StatusC66Enum"];
+            status?: components["schemas"]["FacilityStatusEnum"];
             status_display: string;
             /** Format: date-time */
             readonly created_at: string;
@@ -3816,7 +3809,7 @@ export interface components {
             phone: string;
             email?: string;
             /** @default en */
-            language: components["schemas"]["LanguageCb0Enum"];
+            language: components["schemas"]["GuestLanguageEnum"];
             occasion?: string;
             notes?: string;
         };
@@ -3838,10 +3831,10 @@ export interface components {
             last_name: string;
             phone: string;
             email?: string;
-            language?: components["schemas"]["LanguageCb0Enum"];
+            language?: components["schemas"]["GuestLanguageEnum"];
             occasion?: string;
             notes?: string;
-            status?: components["schemas"]["StatusC66Enum"];
+            status?: components["schemas"]["FacilityStatusEnum"];
             status_display: string;
             /** Format: date-time */
             readonly created_at: string;

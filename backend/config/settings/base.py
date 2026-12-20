@@ -318,6 +318,20 @@ SPECTACULAR_SETTINGS = {
     "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
     "COMPONENT_SPLIT_REQUEST": True,
     "SWAGGER_UI_SETTINGS": {"deepLinking": True, "persistAuthorization": True},
+    # Stable component names keep `check --deploy` free of schema warnings and
+    # stop the generated frontend types from changing on every regeneration.
+    "ENUM_NAME_OVERRIDES": {
+        "GuestLanguageEnum": "apps.facilities.models.GUEST_LANGUAGE_CHOICES",
+        "ApiLanguageEnum": (("en", "en"), ("sw", "sw")),
+        "BookingStatusEnum": "apps.bookings.models.BookingStatus",
+        "FacilityStatusEnum": "apps.facilities.models.TableBooking.Status",
+        "ContactStatusEnum": "apps.notifications.models.ContactMessage.Status",
+        "GymDayPassStatusEnum": "apps.facilities.models.GymDayPass.Status",
+        "GymEnquiryStatusEnum": "apps.facilities.models.GymMembershipEnquiry.Status",
+        "RoomStatusEnum": "apps.rooms.models.Room.Status",
+        "PaymentStatusEnum": "apps.payments.models.Payment.Status",
+        "PaymentProviderEnum": "apps.payments.models.Payment.Provider",
+    },
 }
 
 # ---------------------------------------------------------------------------
