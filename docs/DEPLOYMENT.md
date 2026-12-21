@@ -16,7 +16,10 @@ host or the same reverse proxy.
 
 ## 1. Prerequisites
 
-- Python **3.14** (pinned by `.python-version`, CI and `ops/backend.Dockerfile`).
+- Python **3.14** ? the same version is in `.python-version`, both CI setup
+  steps and the base images `ops/backend.Dockerfile` and
+  `ops/backend.production.Dockerfile`; no backend dependency pins a different
+  Python version.
 - Node.js 20+ and npm.
 - Postgres **16** (`docker-compose.postgres.yml` starts a local matching instance).
 - GitHub branch protection requiring the CI job named **Backend (Postgres)** for
@@ -59,9 +62,10 @@ Production settings (`config/settings/prod.py`) enforce:
 - `PAYMENTS_SANDBOX=false`, `PAYMENT_SIMULATION_ALLOWED=false`,
   `MPESA_SIMULATE=false`;
 - a real `EMAIL_BACKEND` (console is rejected);
-- `CARD_CALLBACK_SECRET` when `CARD_GATEWAY` is not `stub`;
-- `MPESA_CALLBACK_SECRET` and/or `MPESA_ALLOWED_IPS` (M-Pesa callbacks are
-  unsigned);
+- an IP allow-list when M-Pesa is enabled: `MPESA_ALLOWED_IPS` is mandatory
+  in production (M-Pesa callbacks are unsigned and Daraja cannot send custom
+  headers). `CARD_CALLBACK_SECRET` is required only when
+  `CARD_IPN_SIGNATURE_REQUIRED=true`;
 - no browsable API renderer;
 - secure cookies, HSTS and HTTPS redirects.
 
@@ -81,12 +85,21 @@ MPESA_CONSUMER_KEY=...
 MPESA_CONSUMER_SECRET=...
 MPESA_SHORTCODE=...
 MPESA_PASSKEY=...
-MPESA_CALLBACK_URL=https://api.example.com/api/v1/payments/webhooks/mpesa/
-MPESA_CALLBACK_SECRET=<random shared secret>
+MPESA_CALLBACK_URL=https://<api-domain>/api/v1/payments/webhooks/mpesa/
+# Mandatory: current Safaricom Daraja callback IPs, confirmed before go-live.
 MPESA_ALLOWED_IPS=<Safaricom production IPs, comma separated>
+# Optional relay-only extra; Daraja cannot send X-Callback-Secret itself.
+MPESA_CALLBACK_SECRET=
+# Proxy chain: XFF is read only from these trusted peers, from the right side.
+TRUSTED_PROXY_IPS=<proxy IP or CIDR seen by Django as REMOTE_ADDR>
+NUM_PROXIES=<number of proxies that append X-Forwarded-For: 1 or 2>
 MPESA_QUERY_STALE_MINUTES=2
 MPESA_QUERY_MAX_ATTEMPTS=3
 ```
+
+Register the plain callback URL on the backend's own HTTPS domain. Never route
+provider callbacks through the Vercel frontend rewrite: the allow-list would
+see Vercel/edge source IPs and reject real callbacks with HTTP 403.
 
 `manage.py setup_schedules` registers the STK Query fallback every 2 minutes;
 after that many attempts a still-pending payment is left for staff review. If
@@ -102,30 +115,46 @@ MPESA_C2B_CONFIRMATION_URL=https://api.example.com/api/v1/payments/webhooks/mpes
 register with Safaricom; verify them in the Daraja portal before enabling C2B.
 Keep `MPESA_C2B_ENABLED=false` until those URLs are registered.
 
-#### Callback secret transport (provider-side change)
+#### Callback authentication and provider-side changes (A/B)
 
 Callback secrets are no longer accepted in query strings or path segments:
-proxies and gateway logs record URLs. Only two authentication methods remain:
+proxies and gateway logs record URLs. The two designs are deliberately
+different:
 
-- **M-Pesa (unsigned callbacks):** the shared secret in the `X-Callback-Secret`
-  request header, or an `MPESA_ALLOWED_IPS` allow-list of Safaricom source IPs.
-  Daraja cannot set custom headers on its callbacks, so production must use the
-  IP allow-list (optionally with a proxy that injects the header). Register the
-  plain `MPESA_CALLBACK_URL` shown above — do **not** append `?secret=...`.
-- **Card IPN:** the provider's HMAC signature header (for example
-  `X-Pesapal-Signature`), verified with `CARD_CALLBACK_SECRET`. No separate
-  secret header or path segment is needed. Register the plain
-  `CARD_CALLBACK_URL`; `manage.py register_card_ipn` does this via the gateway
-  API and returns the IPN id.
+- **M-Pesa (unsigned callbacks):** Safaricom Daraja documents fixed callback
+  source IPs ("IP whitelisting") but no callback signature or custom headers.
+  Production therefore requires `MPESA_ALLOWED_IPS`. `X-Callback-Secret` is
+  only an extra control for a trusted relay that injects it. `TRUSTED_PROXY_IPS`
+  and `NUM_PROXIES` must describe the real proxy chain so the allow-list reads
+  the rightmost client IP from `X-Forwarded-For`. Register the plain
+  `MPESA_CALLBACK_URL` ? do not append `?secret=...`. Confirm the IP list
+  against Safaricom's official portal before go-live; a third-party mirror was
+  cross-checked as a secondary source only.
+- **Card IPN:** Pesapal's public v3 docs do not document signed IPNs and say
+  callback/IPN messages do not contain payment status. Keep
+  `CARD_IPN_SIGNATURE_REQUIRED=false` (the default): the IPN is an untrusted
+  trigger only, the endpoint uses the `webhook` throttle scope, unknown
+  tracking IDs are ignored without an outbound call, and settlement depends on
+  a server-side `GetTransactionStatus` re-query with amount, currency and
+  merchant reference checked. Enable HMAC only for a relay that really signs
+  the exact raw body.
+
+Re-register the plain URLs with each provider before go-live: the M-Pesa STK
+callback, any C2B validation/confirmation URLs, and the Pesapal IPN URL
+(`manage.py register_card_ipn` returns the new `CARD_IPN_ID`). Remove old
+secret-bearing registrations. The retired legacy path
+`/api/v1/payments/webhooks/card/` returns 410 and never settles a payment.
 
 Verify both callback paths with a low-value sandbox transaction before go-live;
-unsigned M-Pesa callbacks from an unexpected IP are rejected with HTTP 403.
+unexpected M-Pesa source IPs are rejected with HTTP 403. Staging must use its
+own sandbox allow-list values from `.env.staging.example`, not production IPs.
 
 If cards are enabled, set `CARD_GATEWAY` to the real provider (not `stub`) and
 provide `CARD_BASE_URL`, `CARD_CONSUMER_KEY`, `CARD_CONSUMER_SECRET`,
-`CARD_CALLBACK_SECRET`, `CARD_CALLBACK_URL`, `CARD_RETURN_URL`,
-`CARD_CANCEL_URL` and the registered `CARD_IPN_ID`. The production guard refuses
-to start while cards are enabled with `CARD_GATEWAY=stub`.
+`CARD_CALLBACK_URL`, `CARD_RETURN_URL`, `CARD_CANCEL_URL` and the registered
+`CARD_IPN_ID`. `CARD_CALLBACK_SECRET` is only populated when
+`CARD_IPN_SIGNATURE_REQUIRED=true`. The production guard refuses to start while
+cards are enabled with `CARD_GATEWAY=stub`.
 
 Register the plain signed IPN URL before enabling `PAYMENTS_CARD_ENABLED=true`:
 

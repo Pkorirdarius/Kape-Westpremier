@@ -1,0 +1,210 @@
+name: Deploy / rollback (manual)
+
+# Manual release workflow. It never triggers on push and never merges to main.
+# The release gate refuses to run while P0 items are open or UAT is unsigned,
+# unless an operator supplies the exact confirmation string (which is recorded
+# in the run). Host execution is optional and fails closed until the host
+# secrets and the remote command variable are configured; see docs/DEPLOY.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "deploy or rollback"
+        required: true
+        default: "deploy"
+        type: choice
+        options:
+          - deploy
+          - rollback
+      environment:
+        description: "Target environment"
+        required: true
+        default: "staging"
+        type: choice
+        options:
+          - staging
+          - production
+      ref:
+        description: "Deploy: exact commit SHA/tag (blank = workflow commit)"
+        required: false
+        type: string
+      previous_ref:
+        description: "Rollback: known-good commit SHA/tag to restore"
+        required: false
+        type: string
+      confirmation:
+        description: 'Override: type "I CONFIRM P0 AND UAT" only if you accept an open P0 item or unsigned UAT'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  checks: read
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  release-gate:
+    name: Release gate
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.resolve.outputs.ref }}
+      overridden: ${{ steps.resolve.outputs.overridden }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check P0 checklist and UAT sign-off
+        id: resolve
+        env:
+          ACTION: ${{ inputs.action }}
+          REQUESTED_REF: ${{ inputs.ref }}
+          PREVIOUS_REF: ${{ inputs.previous_ref }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          WORKFLOW_SHA: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          action = os.environ.get("ACTION", "deploy").strip()
+          confirmation = os.environ.get("CONFIRMATION", "").strip()
+          override = "I CONFIRM P0 AND UAT"
+
+          checklist = Path("docs/LAUNCH-CHECKLIST.md").read_text(encoding="utf-8")
+          section = checklist.split("## 1. P0", 1)[1].split("## 2. Payments", 1)[0]
+          open_p0 = []
+          for line in section.splitlines():
+              if not re.match(r"^\|\s*\d+\s*\|", line):
+                  continue
+              columns = [c.strip() for c in line.strip().strip("|").split("|")]
+              if len(columns) > 2 and re.search(r"BLOCKER|OPEN", columns[2], re.I):
+                  open_p0.append(columns[0])
+
+          uat = Path("docs/UAT-SCRIPT.md").read_text(encoding="utf-8")
+          decision = next(
+              (line for line in uat.splitlines() if line.startswith("**Release decision:**")),
+              "",
+          )
+          signed_decision = bool(re.search(r"(☑|\bx\b)\s*Go\b", decision, re.I)) and "No-go" not in decision.replace("☐ No-go", "")
+          sign_rows = [
+              line for line in uat.splitlines()
+              if re.match(r"^\|\s*(Hotel director|Front desk lead|Marketing / translations|ICT / deployment)\s*\|", line)
+          ]
+          filled_rows = []
+          for line in sign_rows:
+              columns = [c.strip() for c in line.strip().strip("|").split("|")]
+              # Role | Name | Scenarios owned | Decision | Date
+              filled_rows.append(len(columns) >= 5 and all(columns[i] for i in (1, 3, 4)))
+          uat_signed = signed_decision and len(sign_rows) == 4 and all(filled_rows)
+
+          print(f"P0 items still open: {open_p0 or 'none'}")
+          print(f"UAT signed: {uat_signed}")
+          if not (not open_p0 and uat_signed):
+              if confirmation != override:
+                  print(
+                      "::error::Release gate refused: close every P0 item and sign UAT, "
+                      "or set the confirmation input to exactly 'I CONFIRM P0 AND UAT'.",
+                      file=sys.stderr,
+                  )
+                  sys.exit(1)
+              print("::warning::Override used: deploying with open P0 items or unsigned UAT.")
+
+          if action == "rollback":
+              target = os.environ.get("PREVIOUS_REF", "").strip()
+              if not target:
+                  print("::error::Rollback needs a known-good previous_ref.", file=sys.stderr)
+                  sys.exit(1)
+          else:
+              target = os.environ.get("REQUESTED_REF", "").strip()
+          if not target:
+              target = os.environ.get("WORKFLOW_SHA", "")
+          try:
+              sha = subprocess.check_output(
+                  ["git", "rev-parse", f"{target}^{{commit}}"], text=True
+              ).strip()
+          except subprocess.CalledProcessError:
+              print(f"::error::Cannot resolve ref {target!r} to a commit.", file=sys.stderr)
+              sys.exit(1)
+          if not re.fullmatch(r"[0-9a-f]{40}", sha):
+              print(f"::error::Ref did not resolve to a full commit SHA: {sha}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Target commit: {sha}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"ref={sha}\n")
+              out.write(f"overridden={'true' if confirmation == override else 'false'}\n")
+          PY
+
+  release:
+    name: ${{ inputs.action }} to ${{ inputs.environment }}
+    needs: release-gate
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-gate.outputs.ref }}
+
+      - name: Require green CI on the exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ needs.release-gate.outputs.ref }}
+        run: |
+          set -euo pipefail
+          conclusions=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TARGET_SHA}/check-runs?per_page=100" \
+            --jq '[.check_runs[] | select(.name == "Backend (Postgres)" or .name == "Frontend" or .name == "Frontend E2E (Playwright)") | .conclusion] | sort | unique | join(",")')
+          echo "CI conclusions on ${TARGET_SHA}: ${conclusions}"
+          if [ "$conclusions" != "success" ]; then
+            echo "::error::All three CI jobs must be green on the exact target commit." >&2
+            exit 1
+          fi
+
+      - name: Execute configured host command
+        env:
+          ACTION: ${{ inputs.action }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          TARGET_SHA: ${{ needs.release-gate.outputs.ref }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_COMMAND: ${{ vars.DEPLOY_COMMAND }}
+          ROLLBACK_COMMAND: ${{ vars.ROLLBACK_COMMAND }}
+        run: |
+          set -euo pipefail
+          if [ "$ACTION" = "deploy" ]; then
+            command="$DEPLOY_COMMAND"
+          else
+            command="$ROLLBACK_COMMAND"
+          fi
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$command" ]; then
+            echo "::error::Host secrets/variable not configured (DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY and DEPLOY_COMMAND/ROLLBACK_COMMAND). Follow docs/DEPLOY.md manually." >&2
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$command" | ssh -i ~/.ssh/deploy_key \
+            -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+            "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "cd '/srv/${ENVIRONMENT}' && TARGET_SHA='${TARGET_SHA}' /bin/sh -s"
+
+      - name: Record release
+        env:
+          TARGET_SHA: ${{ needs.release-gate.outputs.ref }}
+          OVERRIDDEN: ${{ needs.release-gate.outputs.overridden }}
+        run: |
+          {
+            echo "### Manual release"
+            echo "- Action: ${{ inputs.action }}"
+            echo "- Environment: ${{ inputs.environment }}"
+            echo "- Commit: \`${TARGET_SHA}\`"
+            echo "- Gate override: \`${OVERRIDDEN}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
