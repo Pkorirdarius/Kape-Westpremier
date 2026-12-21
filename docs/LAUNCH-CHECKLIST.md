@@ -49,22 +49,73 @@ table and the UAT sign-off are complete.
 ## 2. Payments
 
 - [ ] Daraja production shortcode, passkey, consumer key/secret and public HTTPS
-      callback URL configured.
+      callback URL configured **on the backend's own domain**.
 - [ ] `PAYMENTS_SANDBOX=false`, `PAYMENT_SIMULATION_ALLOWED=false`,
       `MPESA_SIMULATE=false` in production.
-- [ ] `MPESA_CALLBACK_SECRET` set **and** Safaricom IP allow-list
-      (`MPESA_ALLOWED_IPS`) populated.
+- [ ] `MPESA_ALLOWED_IPS` is populated with Safaricom Daraja's **current**
+      callback IPs. It is mandatory in production. `MPESA_CALLBACK_SECRET` is
+      optional and only usable behind a trusted relay that injects
+      `X-Callback-Secret`: Daraja cannot send custom headers.
 - [ ] If a card gateway is enabled, `CARD_GATEWAY` is not `stub` and
-      `CARD_CALLBACK_SECRET`, `CARD_BASE_URL`, consumer key/secret and `CARD_IPN_ID`
-      are set. The signed IPN URL has been registered with the gateway via
-      `register_card_ipn`, `setup_schedules` has been run, and the hosted redirect
-      flow has been tested end to end.
+      `CARD_BASE_URL`, consumer key/secret and `CARD_IPN_ID` are set.
+      `CARD_IPN_SIGNATURE_REQUIRED` stays `false` unless a relay actually signs
+      the raw IPN body (Pesapal v3 does not document signed IPNs).
+      `register_card_ipn`, `setup_schedules` and the hosted redirect flow have
+      been tested end to end.
 - [ ] Bank transfer details (`BANK_*`) match the hotel's real account.
 - [ ] Refund route and who may trigger it documented with the hotel.
 - [ ] One live low-value M-Pesa payment completed, matched to a booking, and
       refunded/reconciled by finance.
 - [ ] Front desk staff trained on "mark bank transfer paid" and the 10-second
       undo. Understand that undo reverses the payment marker too.
+
+### 2.1 Callback registration, proxy trust and provider-side changes
+
+All provider callbacks must be registered against the **backend's own public
+HTTPS origin** (`https://<api-domain>/api/v1/payments/webhooks/...`). Do **not**
+register them through the Vercel frontend rewrite or any frontend-domain path:
+that makes callbacks arrive from Vercel/edge IPs, so the Safaricom allow-list
+sees the wrong source IPs and rejects them with HTTP 403.
+
+- [ ] Confirm `MPESA_ALLOWED_IPS` against Safaricom's **official** Daraja
+      portal before go-live. The list in `.env.example` was cross-checked against
+      a third-party mirror (`https://daraja.lumierelabs.xyz/docs/daraja#ip-whitelisting`)
+      as well as the official portal; the official portal is the source of
+      truth. Record the date and the IP list used.
+- [ ] Staging uses **its own sandbox callback source IPs**, documented in
+      `.env.staging.example`; do not copy production IPs into staging. Sandbox
+      test: initiate an STK Push in Daraja sandbox and confirm the callback
+      reaches `/api/v1/payments/webhooks/mpesa/` from that sandbox IP and only
+      settles a matching pending payment.
+- [ ] `TRUSTED_PROXY_IPS` and `NUM_PROXIES` match the real proxy chain.
+      Staging: `NUM_PROXIES=1` (one nginx container appends
+      `X-Forwarded-For`) and `TRUSTED_PROXY_IPS` = the compose network CIDR or
+      the proxy container IP seen by Django as `REMOTE_ADDR`. Production:
+      `NUM_PROXIES` = the number of proxies that append XFF (1 for a single
+      nginx/Caddy in front of Django, 2 for CDN + nginx);
+      `TRUSTED_PROXY_IPS` = the IP/CIDR of the last trusted proxy that connects
+      to Django. XFF is trusted only from those proxies and the client IP is
+      read from the **right** side. Sandbox test: send a callback with a spoofed
+      leftmost XFF from an untrusted source and confirm 403; repeat through the
+      real proxy and confirm acceptance.
+- [ ] Re-register the **plain** M-Pesa STK callback URL (no `?secret=...`,
+      no path secret) in the Daraja portal. Sandbox test: STK callback settles
+      only a matching pending payment; a replayed callback is idempotent.
+- [ ] If C2B/paybill is enabled, re-register the plain validation and
+      confirmation URLs with Daraja, removing any old secret-bearing
+      registrations. Sandbox test: send C2B sandbox validation/confirmation
+      callbacks and confirm accept/reject logic with no URL secret required.
+- [ ] Re-register the **plain** Pesapal IPN URL
+      (`/api/v1/payments/webhooks/card/ipn/`) and store the returned
+      `CARD_IPN_ID`; remove any old secret-in-URL IPN. Sandbox test: complete a
+      sandbox card payment, confirm the IPN only triggers a server-side
+      `GetTransactionStatus` re-query and settlement checks amount, currency
+      and merchant reference, and that an unknown tracking ID is ignored
+      without an outbound API call (the IPN endpoint uses the `webhook` throttle
+      scope).
+- [ ] Confirm no service still calls the retired legacy card webhook
+      `/api/v1/payments/webhooks/card/`: it now returns **410 Gone** and never
+      settles a payment. Old secret-bearing paths return 404/403.
 
 ## 3. Bookings and front desk
 
@@ -234,6 +285,21 @@ formatting in Kiswahili; dates use `sw-KE`/`en-GB`.
 `/facilities`, `/dining`, `/conference`, `/gym`, `/offers`, `/blog`, `/contact`,
 `/privacy`, `/terms` and `/cancellation`, plus their `/sw` variants. Private
 routes (`/dashboard`, `/booking/manage`) are not prerendered or indexable.
+
+**C2 build-config confirmation note:** `VITE_HOTEL_LOCATION_CONFIRMED`,
+`VITE_HOTEL_CONTACT_CONFIRMED` and `VITE_HOTEL_SOCIAL_CONFIRMED` may be set to
+`true` only after the hotel signs off the matching content group. Rebuild and
+verify the staff review warnings disappear on the deployed site; the flags only
+clear review notices and do not validate the values themselves. The production
+Vercel build must set `VITE_API_URL` to the real public HTTPS backend API
+(`https://<api-domain>/api/v1`), never the CI placeholder
+`https://api.example.test/api/v1`; the build and runtime guards reject an
+absent, localhost or non-HTTPS URL. After real hotel copy and prices are
+applied, re-run `npm run build` and re-check the largest prerendered HTML
+budget: it was 61.8 KiB against the 64 KiB limit at the time of this audit.
+Trim copy or split content if it grows ? do **not** raise the budget to hide a
+regression. Review report-only CSP violations before switching from
+`Content-Security-Policy-Report-Only` to enforcement (see section 7).
 
 ## 6. Accessibility and QA
 
