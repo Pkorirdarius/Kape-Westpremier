@@ -80,9 +80,13 @@ jobs:
           PAYMENTS_SANDBOX: "false"
           PAYMENT_SIMULATION_ALLOWED: "false"
           MPESA_SIMULATE: "false"
-          MPESA_CALLBACK_SECRET: ci-callback-secret
+          # Daraja cannot send callback secrets; production requires source-IP allowlist.
+          MPESA_ALLOWED_IPS: "196.201.214.200"
+          MPESA_CALLBACK_SECRET: ""
+          TRUSTED_PROXY_IPS: "127.0.0.1"
           CARD_GATEWAY: pesapal
-          CARD_CALLBACK_SECRET: ci-card-secret
+          CARD_IPN_SIGNATURE_REQUIRED: "false"
+          CARD_CALLBACK_SECRET: ""
           CARD_BASE_URL: https://gateway.example.test
           CARD_CONSUMER_KEY: ci-consumer-key
           CARD_CONSUMER_SECRET: ci-consumer-secret
