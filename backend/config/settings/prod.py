@@ -51,6 +51,7 @@ enforce_production_payment_settings(
     card_consumer_secret=CARD_CONSUMER_SECRET,  # noqa: F405
     card_ipn_id=CARD_IPN_ID,  # noqa: F405
     card_refunds_via_api=CARD_REFUNDS_VIA_API,  # noqa: F405
+    card_ipn_signature_required=CARD_IPN_SIGNATURE_REQUIRED,  # noqa: F405
 )
 PAYMENTS_SANDBOX = False
 PAYMENT_SIMULATION_ALLOWED = False

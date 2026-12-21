@@ -39,3 +39,6 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # The staging nginx container appends the client address; Django must trust one
 # proxy and no more (see docs/DEPLOYMENT.md "Choosing NUM_PROXIES").
 NUM_PROXIES = env.int("NUM_PROXIES", default=1)  # noqa: F405
+TRUSTED_PROXY_IPS = tuple(  # noqa: F405
+    ip.strip() for ip in env("TRUSTED_PROXY_IPS", default="").split(",") if ip.strip()
+)

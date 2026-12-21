@@ -295,9 +295,9 @@ REST_FRAMEWORK = {
         "webhook": env("THROTTLE_WEBHOOK"),
         "login": env("THROTTLE_LOGIN"),
     },
-    # Behind the production proxy, use the first forwarded client IP for
-    # throttling instead of the proxy's address. Keep this aligned with the
-    # number of trusted proxies in front of Django.
+    # Behind the production proxy, use the real client IP for throttling.
+    # Trust X-Forwarded-For only from configured trusted proxies and read the
+    # client IP from the right side (never leftmost). Keep NUM_PROXIES aligned.
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
     "EXCEPTION_HANDLER": "apps.common.exceptions.api_exception_handler",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -383,6 +383,12 @@ CSP_REPORT_ONLY_POLICY = (
 )
 X_FRAME_OPTIONS = "DENY"
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# Trusted reverse proxies for right-side client-IP resolution in callback auth.
+# Leave empty to fall back to NUM_PROXIES-only trust (less explicit, but keeps
+# existing deployments working until TRUSTED_PROXY_IPS is configured).
+TRUSTED_PROXY_IPS = tuple(
+    ip.strip() for ip in env("TRUSTED_PROXY_IPS", default="").split(",") if ip.strip()
+)
 
 # ---------------------------------------------------------------------------
 # Email
@@ -436,12 +442,19 @@ MPESA_CALLBACK_URL = env(
     "MPESA_CALLBACK_URL",
     default="http://localhost:8000/api/v1/payments/webhooks/mpesa/",
 )
+# Optional shared secret for a trusted internal relay that can inject
+# X-Callback-Secret after receiving a real Daraja callback. Daraja itself cannot
+# send custom headers; production source control is MPESA_ALLOWED_IPS.
 MPESA_CALLBACK_SECRET = env("MPESA_CALLBACK_SECRET", default="")
 MPESA_TRANSACTION_TYPE = env(
     "MPESA_TRANSACTION_TYPE", default="CustomerPayBillOnline"
 )
 MPESA_ACCOUNT_REFERENCE = env("MPESA_ACCOUNT_REFERENCE", default=_brand_token())
 MPESA_SIMULATE = env.bool("MPESA_SIMULATE", default=False)
+# Safaricom Daraja callback source IPs (comma-separated). Source: Safaricom
+# Daraja docs "IP whitelisting" (https://developer.safaricom.co.ke/apis/GettingStarted,
+# mirrored at https://daraja.lumierelabs.xyz/docs/daraja#ip-whitelisting).
+# Confirm the current list with Safaricom before go-live.
 MPESA_ALLOWED_IPS = env.list("MPESA_ALLOWED_IPS", default=[])
 
 CARD_GATEWAY = env("CARD_GATEWAY", default="stub")
@@ -449,9 +462,12 @@ CARD_BASE_URL = env("CARD_BASE_URL", default="")
 CARD_CONSUMER_KEY = env("CARD_CONSUMER_KEY", default="")
 CARD_CONSUMER_SECRET = env("CARD_CONSUMER_SECRET", default="")
 CARD_CALLBACK_SECRET = env("CARD_CALLBACK_SECRET", default="")
-# Hosted checkout: all gateway configuration is env-only. The IPN URL registered
-# with the gateway is plain; CARD_CALLBACK_SECRET verifies the gateway's HMAC
-# signature header and is never placed in a URL.
+# Pesapal v3 IPN docs do not document a signed IPN webhook; the IPN is treated
+# as a trigger and settlement depends on server-side GetTransactionStatus.
+# Keep HMAC verification off by default; enable only for a relay/provider that
+# actually signs the exact body with CARD_CALLBACK_SECRET.
+CARD_IPN_SIGNATURE_REQUIRED = env.bool("CARD_IPN_SIGNATURE_REQUIRED", default=False)
+# Hosted checkout: all gateway configuration is env-only.
 CARD_IPN_ID = env("CARD_IPN_ID", default="")
 CARD_CALLBACK_URL = env(
     "CARD_CALLBACK_URL",

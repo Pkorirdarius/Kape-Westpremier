@@ -238,8 +238,177 @@ def test_mpesa_callback_requires_an_allowed_source_ip(
     assert PaymentWebhookEvent.objects.count() == 1
 
 
+def test_mpesa_callback_rejects_spoofed_xff_from_untrusted_source(api, booking_payload, settings):
+    settings.MPESA_CALLBACK_SECRET = ""
+    settings.MPESA_ALLOWED_IPS = ["196.201.214.200"]
+    settings.TRUSTED_PROXY_IPS = ["10.0.0.10"]
+    settings.NUM_PROXIES = 1
+    reference = _create_booking(api, booking_payload)
+    initiated = _initiate(
+        api,
+        reference,
+        method="mpesa",
+        phone="0712345678",
+        email="amina@example.com",
+    )
+    checkout_id = initiated.json()["payment"]["checkout_request_id"]
+    payload = _mpesa_payload(checkout_id, amount=_payment_amount(initiated))
+
+    denied = api.post(
+        "/api/v1/payments/webhooks/mpesa/",
+        payload,
+        format="json",
+        REMOTE_ADDR="198.51.100.99",
+        HTTP_X_FORWARDED_FOR="196.201.214.200",
+    )
+
+    assert denied.status_code == 403
+    assert PaymentWebhookEvent.objects.count() == 0
+    assert Payment.objects.get(reference=initiated.json()["payment"]["reference"]).status == Payment.Status.PENDING
+
+
+def test_mpesa_callback_uses_rightmost_xff_only_for_trusted_proxy(api, booking_payload, settings):
+    settings.MPESA_CALLBACK_SECRET = ""
+    settings.MPESA_ALLOWED_IPS = ["196.201.214.200"]
+    settings.TRUSTED_PROXY_IPS = ["10.0.0.10"]
+    settings.NUM_PROXIES = 1
+    reference = _create_booking(api, booking_payload)
+    initiated = _initiate(
+        api,
+        reference,
+        method="mpesa",
+        phone="0712345678",
+        email="amina@example.com",
+    )
+    checkout_id = initiated.json()["payment"]["checkout_request_id"]
+    payload = _mpesa_payload(checkout_id, amount=_payment_amount(initiated))
+
+    accepted = api.post(
+        "/api/v1/payments/webhooks/mpesa/",
+        payload,
+        format="json",
+        REMOTE_ADDR="10.0.0.10",
+        HTTP_X_FORWARDED_FOR="203.0.113.66, 196.201.214.200",
+    )
+
+    assert accepted.status_code == 200
+    assert Payment.objects.get(reference=initiated.json()["payment"]["reference"]).status == Payment.Status.SUCCEEDED
+
+
+def test_mpesa_callback_realistic_multi_hop_xff_uses_right_side(api, booking_payload, settings):
+    """Nginx-style append: spoofed,leftmost ... ,real-client appended by trusted proxy."""
+    settings.MPESA_CALLBACK_SECRET = ""
+    settings.MPESA_ALLOWED_IPS = ["196.201.214.200"]
+    settings.TRUSTED_PROXY_IPS = ["172.18.0.5"]  # docker proxy/container IP
+    settings.NUM_PROXIES = 1
+    reference = _create_booking(api, booking_payload)
+    initiated = _initiate(
+        api,
+        reference,
+        method="mpesa",
+        phone="0712345678",
+        email="amina@example.com",
+    )
+    checkout_id = initiated.json()["payment"]["checkout_request_id"]
+    payload = _mpesa_payload(checkout_id, amount=_payment_amount(initiated))
+
+    # Attacker prepends fake Safaricom IP; nginx appends actual peer (real Safaricom).
+    accepted = api.post(
+        "/api/v1/payments/webhooks/mpesa/",
+        payload,
+        format="json",
+        REMOTE_ADDR="172.18.0.5",
+        HTTP_X_FORWARDED_FOR="198.51.100.66, 196.201.214.200",
+    )
+    assert accepted.status_code == 200
+    assert Payment.objects.get(reference=initiated.json()["payment"]["reference"]).status == Payment.Status.SUCCEEDED
+
+    # Same shape but real client is not allowlisted -> rejected.
+    reference2 = _create_booking(api, booking_payload)
+    initiated2 = _initiate(
+        api,
+        reference2,
+        method="mpesa",
+        phone="0712345678",
+        email="amina@example.com",
+    )
+    checkout_id2 = initiated2.json()["payment"]["checkout_request_id"]
+    payload2 = _mpesa_payload(checkout_id2, amount=_payment_amount(initiated2))
+    denied = api.post(
+        "/api/v1/payments/webhooks/mpesa/",
+        payload2,
+        format="json",
+        REMOTE_ADDR="172.18.0.5",
+        HTTP_X_FORWARDED_FOR="196.201.214.200, 198.51.100.77",
+    )
+    assert denied.status_code == 403
+    assert Payment.objects.get(reference=initiated2.json()["payment"]["reference"]).status == Payment.Status.PENDING
+
+
+
+def test_mpesa_callback_logs_do_not_leak_secrets(api, booking_payload, settings, caplog):
+    settings.MPESA_CALLBACK_SECRET = "top-secret-mpesa"
+    settings.MPESA_ALLOWED_IPS = []
+    caplog.set_level("INFO")
+    reference = _create_booking(api, booking_payload)
+    initiated = _initiate(
+        api,
+        reference,
+        method="mpesa",
+        phone="0712345678",
+        email="amina@example.com",
+    )
+    checkout_id = initiated.json()["payment"]["checkout_request_id"]
+    payload = _mpesa_payload(checkout_id, amount=_payment_amount(initiated))
+
+    denied = api.post(
+        "/api/v1/payments/webhooks/mpesa/",
+        payload,
+        format="json",
+        HTTP_X_CALLBACK_SECRET="wrong-secret",
+    )
+    accepted = api.post(
+        "/api/v1/payments/webhooks/mpesa/",
+        payload,
+        format="json",
+        HTTP_X_CALLBACK_SECRET="top-secret-mpesa",
+    )
+
+    assert denied.status_code == 403
+    assert accepted.status_code == 200
+    logs = caplog.text
+    assert "top-secret-mpesa" not in logs
+    assert "wrong-secret" not in logs
+    assert "X-Callback-Secret" not in logs
+
+def test_mpesa_replayed_callback_is_idempotent(api, booking_payload, settings):
+    settings.MPESA_CALLBACK_SECRET = ""
+    settings.MPESA_ALLOWED_IPS = ["203.0.113.10"]
+    reference = _create_booking(api, booking_payload)
+    initiated = _initiate(
+        api,
+        reference,
+        method="mpesa",
+        phone="0712345678",
+        email="amina@example.com",
+    )
+    checkout_id = initiated.json()["payment"]["checkout_request_id"]
+    payload = _mpesa_payload(checkout_id, amount=_payment_amount(initiated))
+    url = "/api/v1/payments/webhooks/mpesa/"
+
+    first = api.post(url, payload, format="json", REMOTE_ADDR="203.0.113.10")
+    second = api.post(url, payload, format="json", REMOTE_ADDR="203.0.113.10")
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    payment = Payment.objects.get(reference=initiated.json()["payment"]["reference"])
+    assert payment.status == Payment.Status.SUCCEEDED
+    assert PaymentWebhookEvent.objects.count() == 1
+    assert booking_status(reference) == BookingStatus.PENDING_CONFIRMATION
+
+
 def test_legacy_card_webhook_cannot_settle_a_payment(api, booking_payload):
-    """The retired unsigned callback is acknowledged but never confirms money."""
+    """The retired unsigned callback path is gone and never confirms money."""
 
     reference = _create_booking(api, booking_payload)
     initiated = _initiate(api, reference, method="card", email="amina@example.com")
@@ -257,8 +426,8 @@ def test_legacy_card_webhook_cannot_settle_a_payment(api, booking_payload):
         HTTP_X_CALLBACK_SECRET="any-secret",
     )
 
-    assert response.status_code == 200, response.content
-    assert response.json()["status"] == "accepted"
+    assert response.status_code == 410, response.content
+    assert "retired" in response.json()["detail"].lower()
     assert Payment.objects.get(reference=payment_reference).status == Payment.Status.PENDING
     assert PaymentWebhookEvent.objects.count() == 0
     assert booking_status(reference) == BookingStatus.PENDING_PAYMENT

@@ -84,19 +84,78 @@ def _simulation_enabled() -> bool:
     )
 
 
-def _callback_authorised(request, *, secret: str, allowed_ips=()) -> None:
-    """Reject unsigned M-Pesa/card callbacks before any payment state changes.
+import ipaddress
 
-    The shared secret travels only in the ``X-Callback-Secret`` header. URLs are
-    logged by proxies and analytics, so query/path secrets are never accepted.
+
+def _ip_in_trusted_proxies(ip: str, trusted_proxies) -> bool:
+    value = str(ip or "").strip()
+    if not value:
+        return False
+    for entry in trusted_proxies or ():
+        candidate = str(entry or "").strip()
+        if not candidate:
+            continue
+        try:
+            if "/" in candidate:
+                if ipaddress.ip_address(value) in ipaddress.ip_network(candidate, strict=False):
+                    return True
+            elif value == candidate:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def _trusted_client_ip(request) -> str:
+    """Return the real client IP, trusting X-Forwarded-For only from trusted proxies.
+
+    ``X-Forwarded-For`` is client-controlled. We only read it when the immediate
+    peer (``REMOTE_ADDR``) matches configured ``TRUSTED_PROXY_IPS`` (exact IP or
+    CIDR). The client IP is then taken from the right side (``addrs[-num_proxies]``),
+    so a spoofed leftmost value is ignored. If ``TRUSTED_PROXY_IPS`` is not
+    configured, XFF is not trusted and ``REMOTE_ADDR`` is returned.
+    """
+
+    remote_addr = str(request.META.get("REMOTE_ADDR", "") or "").strip()
+    trusted_proxies = tuple(getattr(settings, "TRUSTED_PROXY_IPS", ()) or ())
+    num_proxies = max(1, int(getattr(settings, "NUM_PROXIES", 0) or 0))
+    xff = request.headers.get("x-forwarded-for") or request.META.get(
+        "HTTP_X_FORWARDED_FOR"
+    )
+
+    if trusted_proxies and _ip_in_trusted_proxies(remote_addr, trusted_proxies) and xff:
+        addrs = [part.strip() for part in str(xff).split(",") if part.strip()]
+        if addrs:
+            # Trusted proxy appends the real client IP; take the entry just
+            # left of the trusted-proxy suffix (right-side trust).
+            index = max(0, len(addrs) - num_proxies)
+            return addrs[index]
+
+    return remote_addr
+
+
+def _callback_authorised(request, *, secret: str = "", allowed_ips=()) -> None:
+    """Reject unauthorised M-Pesa callbacks before any payment state changes.
+
+    Safaricom Daraja callbacks are not signed and cannot carry a custom auth
+    header, so the production control is an IP allow-list sourced from
+    Safaricom's current Daraja documentation and confirmed at launch. The IP is
+    resolved with the trusted-proxy rule (``NUM_PROXIES``); spoofed left-hand
+    ``X-Forwarded-For`` entries are never trusted.
+
+    An optional ``X-Callback-Secret`` is supported only for a trusted internal
+    relay that injects it after receiving the real Daraja callback. It is not a
+    provider-sent control and must never be placed in callback URLs.
     """
 
     if secret:
         supplied = request.headers.get("X-Callback-Secret", "")
         if not hmac.compare_digest(str(supplied), str(secret)):
             raise PermissionDenied("Invalid callback secret.")
-    if allowed_ips and request.META.get("REMOTE_ADDR", "") not in allowed_ips:
-        raise PermissionDenied("Callback source is not allowed.")
+    if allowed_ips:
+        client_ip = _trusted_client_ip(request)
+        if client_ip not in set(allowed_ips):
+            raise PermissionDenied("Callback source is not allowed.")
 
 
 def _card_status_payload(payment: Payment) -> dict:
@@ -282,14 +341,19 @@ class MpesaWebhookView(APIView):
                 str,
                 OpenApiParameter.HEADER,
                 required=False,
+                description=(
+                    "Optional shared secret for a trusted internal relay only. "
+                    "Safaricom Daraja does not send this header; production "
+                    "auth relies on the configured source-IP allow-list."
+                ),
             )
         ],
     )
     def post(self, request):
         _callback_authorised(
             request,
-            secret=settings.MPESA_CALLBACK_SECRET,
-            allowed_ips=settings.MPESA_ALLOWED_IPS,
+            secret=getattr(settings, "MPESA_CALLBACK_SECRET", ""),
+            allowed_ips=getattr(settings, "MPESA_ALLOWED_IPS", ()),
         )
         try:
             process_mpesa_callback(request.data, signature_valid=True)
@@ -311,8 +375,8 @@ class MpesaC2BValidationView(APIView):
     def post(self, request):
         _callback_authorised(
             request,
-            secret=settings.MPESA_CALLBACK_SECRET,
-            allowed_ips=settings.MPESA_ALLOWED_IPS,
+            secret=getattr(settings, "MPESA_CALLBACK_SECRET", ""),
+            allowed_ips=getattr(settings, "MPESA_ALLOWED_IPS", ()),
         )
         try:
             result = process_c2b_validation(request.data, signature_valid=True)
@@ -337,8 +401,8 @@ class MpesaC2BConfirmationView(APIView):
     def post(self, request):
         _callback_authorised(
             request,
-            secret=settings.MPESA_CALLBACK_SECRET,
-            allowed_ips=settings.MPESA_ALLOWED_IPS,
+            secret=getattr(settings, "MPESA_CALLBACK_SECRET", ""),
+            allowed_ips=getattr(settings, "MPESA_ALLOWED_IPS", ()),
         )
         try:
             result = process_c2b_confirmation(request.data, signature_valid=True)
@@ -356,9 +420,9 @@ class MpesaC2BConfirmationView(APIView):
 class CardWebhookView(APIView):
     """Retired unsigned callback path.
 
-    The hosted gateway now posts to the signed IPN endpoint. Keep this route so
-    old integrations receive a harmless acknowledgement while the abuse is
-    recorded; it can never settle a payment.
+    The hosted gateway now posts to /webhooks/card/ipn/. This old path must not
+    settle payments or accept provider callbacks; return 410 Gone so stale
+    registrations are surfaced during launch testing.
     """
 
     authentication_classes = []
@@ -369,21 +433,26 @@ class CardWebhookView(APIView):
     def post(self, request):
         record_security_event(
             kind="legacy_card_webhook",
-            detail="An unsigned card callback was sent to the retired endpoint.",
+            detail="A card callback was sent to the retired endpoint.",
         )
-        return Response({"status": "accepted"})
+        return Response(
+            {"detail": "This callback endpoint has been retired. Use /api/v1/payments/webhooks/card/ipn/."},
+            status=status.HTTP_410_GONE,
+        )
 
 
 @method_decorator(csrf_exempt, name="dispatch")
 class CardIpnView(APIView):
-    """Signed hosted-checkout IPN.
+    """Hosted-checkout IPN trigger.
 
-    Authentication is an HMAC over the exact request body, sent by the gateway
-    in its signature header and verified with ``CARD_CALLBACK_SECRET``. No secret
-    is placed in the URL or a custom header: URLs are logged by proxies, and the
-    HMAC already proves possession of the secret while protecting body integrity.
-    Responses stay generic; details go to the append-only event log. The body is
-    only a trigger: settlement always re-queries the gateway.
+    Pesapal's v3 docs do not document a signed IPN webhook; the IPN carries only
+    order identifiers and is treated as an untrusted trigger. Settlement always
+    re-queries Pesapal's GetTransactionStatus and only settles when amount,
+    currency and merchant reference match the stored payment.
+
+    Optional HMAC verification is available for a relay/provider that does sign
+    the exact body (``CARD_IPN_SIGNATURE_REQUIRED=true`` + ``CARD_CALLBACK_SECRET``).
+    Responses stay generic; details go to the append-only event log.
     """
 
     authentication_classes = []
@@ -396,38 +465,43 @@ class CardIpnView(APIView):
         responses=WebhookAckSerializer,
     )
     def post(self, request):
-        expected = settings.CARD_CALLBACK_SECRET
-        payload = {}
         try:
             payload = json.loads(request.body or b"{}")
         except (ValueError, UnicodeDecodeError):
             payload = {}
-        signature_valid = False
-        if expected:
-            try:
-                provider = get_configured_provider(Payment.Provider.CARD)
-            except ProviderDisabled:
-                provider = None
-            if provider is not None:
-                signature_valid = provider.verify_signature(
-                    payload=payload if isinstance(payload, dict) else {},
-                    headers=request.headers,
-                    secret=expected,
-                    body=request.body,
+        if not isinstance(payload, dict):
+            payload = {}
+
+        signature_required = bool(getattr(settings, "CARD_IPN_SIGNATURE_REQUIRED", False))
+        expected = str(getattr(settings, "CARD_CALLBACK_SECRET", "") or "")
+        signature_valid = True
+        if signature_required:
+            signature_valid = False
+            if expected:
+                try:
+                    provider = get_configured_provider(Payment.Provider.CARD)
+                except ProviderDisabled:
+                    provider = None
+                if provider is not None:
+                    signature_valid = provider.verify_signature(
+                        payload=payload,
+                        headers=request.headers,
+                        secret=expected,
+                        body=request.body,
+                    )
+            if not signature_valid:
+                record_security_event(
+                    kind="invalid_card_ipn_signature",
+                    detail="A card IPN failed HMAC verification.",
                 )
-        if not signature_valid:
-            record_security_event(
-                kind="invalid_card_ipn_signature",
-                detail="A card IPN failed HMAC verification.",
-            )
-            return Response({"status": "accepted"})
+                return Response({"status": "accepted"})
 
         try:
-            process_card_ipn(payload, signature_valid=True)
+            process_card_ipn(payload, signature_valid=signature_valid)
         except InvalidCallback:
             record_security_event(
                 kind="invalid_card_ipn_payload",
-                detail="A signed card IPN did not contain a usable event id.",
+                detail="A card IPN did not contain a usable event id.",
             )
         return Response({"status": "accepted"})
 

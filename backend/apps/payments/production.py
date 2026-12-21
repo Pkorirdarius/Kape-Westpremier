@@ -27,6 +27,7 @@ def enforce_production_payment_settings(
     card_consumer_secret: str = "",
     card_ipn_id: str = "",
     card_refunds_via_api: bool = False,
+    card_ipn_signature_required: bool = False,
 ) -> None:
     """Raise ``ImproperlyConfigured`` when production could simulate payments."""
 
@@ -45,20 +46,24 @@ def enforce_production_payment_settings(
             "credentials instead."
         )
 
-    if card_gateway.strip().lower() != "stub" and not card_callback_secret.strip():
+    gateway = card_gateway.strip().lower()
+    if gateway not in {"stub", "pesapal"}:
         raise ImproperlyConfigured(
-            "CARD_CALLBACK_SECRET is required when CARD_GATEWAY is not 'stub'. "
-            "Without it the card callback endpoint cannot authenticate the gateway."
+            "CARD_GATEWAY must be 'stub' or 'pesapal' in production."
         )
 
-    if payments_card_enabled and card_gateway.strip().lower() == "stub":
+    if card_ipn_signature_required and gateway != "stub" and not card_callback_secret.strip():
+        raise ImproperlyConfigured(
+            "CARD_CALLBACK_SECRET is required when CARD_IPN_SIGNATURE_REQUIRED is true."
+        )
+
+    if payments_card_enabled and gateway == "stub":
         raise ImproperlyConfigured(
             "Card payments are enabled but CARD_GATEWAY is 'stub'. Configure a "
             "real hosted-checkout gateway (for example pesapal) or set "
             "PAYMENTS_CARD_ENABLED=false before starting production."
         )
 
-    gateway = card_gateway.strip().lower()
     if payments_card_enabled and gateway != "stub":
         missing = [
             name
@@ -82,11 +87,15 @@ def enforce_production_payment_settings(
             "move money. Leave the refund in the finance queue instead."
         )
 
-    # Safaricom does not sign callbacks, so production needs at least one way to
-    # reject forgeries: the shared secret in the X-Callback-Secret header (when
-    # a proxy can inject it) or the Safaricom IP allow-list (ideally both).
-    if not mpesa_callback_secret.strip() and not tuple(mpesa_allowed_ips):
+    # Safaricom Daraja does not sign STK/C2B callbacks and cannot send a custom
+    # auth header. Production therefore requires the documented Safaricom source
+    # IP allow-list and a trusted-proxy count (NUM_PROXIES) so the real client IP
+    # is read from the right side of X-Forwarded-For. A shared secret is optional
+    # extra protection for a trusted internal relay only.
+    if not tuple(mpesa_allowed_ips):
         raise ImproperlyConfigured(
-            "Set MPESA_CALLBACK_SECRET and/or MPESA_ALLOWED_IPS in production. "
-            "M-Pesa callbacks are unsigned and would otherwise be forgeable."
+            "Set MPESA_ALLOWED_IPS in production (comma-separated Safaricom "
+            "callback IPs from the current Daraja docs, confirmed at launch). "
+            "Daraja cannot send X-Callback-Secret, so the IP allow-list is the "
+            "required callback-source control."
         )
