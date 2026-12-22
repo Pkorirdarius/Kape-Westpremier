@@ -5,8 +5,22 @@ import { NewsletterForm } from '../components/NewsletterForm';
 import { usePageMeta } from '../components/Page';
 import { whatsappHref } from '../config/hotel';
 import { useI18n } from '../i18n-context';
-import { ROOMS } from '../types';import { Icon } from '../components/icons';
-
+import { useRooms } from '../lib/query/hooks';
+import { ROOMS } from '../types';
+import { Icon } from '../components/icons';
+import { AmenityIcon } from '../components/icons/AmenityIcon';
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Mail,
+  ParkingCircle,
+  Users,
+  WalletCards,
+  Star,
+  Check,
+} from '../components/icons/icons';
 
 function thumbnailSrc(src: string): string {
   return src.replace(/\.webp$/, '-thumb.webp');
@@ -219,7 +233,7 @@ function Stars({ size = 15, className = '' }: { size?: number; className?: strin
   return (
     <span className={`flex text-gold-deep ${className}`} aria-hidden="true">
       {[0, 1, 2, 3, 4].map((star) => (
-        <Icon key={star} name="star" size={size} fill="currentColor" />
+        <Star key={star} size={size} fill="currentColor" aria-hidden="true" />
       ))}
     </span>
   );
@@ -227,6 +241,7 @@ function Stars({ size = 15, className = '' }: { size?: number; className?: strin
 
 export function HomePage() {
   const { t, formatMoney } = useI18n();
+  const roomsQuery = useRooms();
   usePageMeta(t('meta.home.title'), t('meta.home.description'));
 
   const carouselRef = useRef<HTMLDivElement>(null);
@@ -302,11 +317,11 @@ export function HomePage() {
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-white/75">
               <span className="inline-flex items-center gap-1.5">
-                <Icon name="schedule" size={18} className="text-gold" aria-hidden="true" />
+                <Clock size={18} aria-hidden="true" className="text-gold" />
                 <span>{t('home.hero.frontDesk')}</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Icon name="local_parking" size={18} className="text-gold" aria-hidden="true" />
+                <ParkingCircle size={18} aria-hidden="true" className="text-gold" />
                 <span>{t('home.hero.parking')}</span>
               </span>
             </div>
@@ -363,7 +378,13 @@ export function HomePage() {
             {WHY_CARDS.map((card) => (
               <article key={card.title} className="card-flat flex flex-col gap-4 p-6">
                 <span className="icon-tile">
-                  <Icon name={card.icon} size={24} aria-hidden="true" />
+                  {card.icon === 'account_balance_wallet' ? (
+                    <WalletCards size={24} aria-hidden="true" />
+                  ) : card.icon === 'event_available' ? (
+                    <AmenityIcon name="free_cancellation" size={24} />
+                  ) : (
+                    <Star size={24} aria-hidden="true" />
+                  )}
                 </span>
                 <div>
                   <h3 className="heading-sm text-[1.45rem]">{t(card.title)}</h3>
@@ -374,7 +395,7 @@ export function HomePage() {
           </div>
 
           <p className="mt-6 flex items-start gap-2 rounded-2xl bg-gold-pale px-4 py-3 text-[13px] font-medium text-gold-deep">
-            <Icon name="local_bar" size={18} aria-hidden="true" />
+            <WalletCards size={18} aria-hidden="true" />
             <span>{t('home.why.note')}</span>
           </p>
         </div>
@@ -390,7 +411,7 @@ export function HomePage() {
             </div>
             <Link to="/rooms" className="link-arrow shrink-0">
               <span>{t('home.rooms.link')}</span>
-              <Icon name="arrow_forward" size={18} aria-hidden="true" />
+              <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
 
@@ -398,6 +419,7 @@ export function HomePage() {
             {ROOMS.map((room) => {
               const badge = ROOM_BADGES[room.id];
               const prefix = room.nameKey.replace('.name', '');
+              const fromPrice = roomsQuery.data?.find((row) => row.slug === room.id)?.from_price;
               return (
                 <article
                   key={room.id}
@@ -413,13 +435,14 @@ export function HomePage() {
                       />
                       {badge ? (
                         <span className={`pill absolute left-4 top-4 ${badge.pill}`}>
-                          <Icon name={badge.icon} size={14} aria-hidden="true" />
+                          <AmenityIcon name={badge.icon === 'check_circle' ? 'free_cancellation' : 'king_bed'} size={14} />
                           <span>{t(badge.text)}</span>
                         </span>
                       ) : null}
                       <span className="absolute bottom-4 right-4 rounded-full bg-forest/95 px-3.5 py-2 text-[12px] font-bold text-white backdrop-blur">
-                        {t('common.from')} KES {formatMoney(room.fromPrice)}
-                        <span className="ml-1 font-medium text-white/70">{t('common.perNight')}</span>
+                        {fromPrice == null
+                          ? t('common.rateUnavailable')
+                          : `${t('common.from')} KES ${formatMoney(fromPrice)} ${t('common.perNight')}`}
                       </span>
                     </div>
                     <div className="p-6">
@@ -430,11 +453,11 @@ export function HomePage() {
                       </p>
                       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[12px] font-semibold text-forest">
                         <span className="inline-flex items-center gap-1.5">
-                          <Icon name="meeting_room" size={16} className="text-gold-deep" aria-hidden="true" />
+                          <AmenityIcon name="king_bed" size={16} className="text-gold-deep" />
                           <span>{t(room.bedKey)}</span>
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                          <Icon name="group" size={16} className="text-gold-deep" aria-hidden="true" />
+                          <Users size={16} aria-hidden="true" className="text-gold-deep" />
                           <span>{t(`room.sleeps${room.sleeps}`)}</span>
                         </span>
                       </div>
@@ -443,12 +466,12 @@ export function HomePage() {
                       </p>
                       <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
                         <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gold-deep">
-                          <Icon name="event_available" size={15} aria-hidden="true" />
+                          <AmenityIcon name="free_cancellation" size={15} />
                           <span>{t('common.freeCancellation')}</span>
                         </span>
                         <span className="inline-flex items-center gap-1 text-[13px] font-bold text-forest">
                           <span>{t('common.viewRooms')}</span>
-                          <Icon name="arrow_forward" size={17} className="transition group-hover:translate-x-0.5" aria-hidden="true" />
+                          <ArrowRight size={17} aria-hidden="true" className="transition group-hover:translate-x-0.5" />
                         </span>
                       </div>
                     </div>
@@ -470,7 +493,7 @@ export function HomePage() {
             </div>
             <Link to="/facilities" className="link-arrow shrink-0">
               <span>{t('nav.facilities')}</span>
-              <Icon name="arrow_forward" size={18} aria-hidden="true" />
+              <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
 
@@ -489,13 +512,17 @@ export function HomePage() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-forest-dark via-forest-dark/20 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 p-5 text-white">
-                  <Icon name={facility.icon} size={22} className="text-gold" aria-hidden="true" />
+                  <AmenityIcon
+                    name={facility.icon === 'local_cafe' ? 'room_service' : facility.icon === 'co_present' ? 'lounge_area' : 'room_service'}
+                    size={22}
+                    className="text-gold"
+                  />
                   <h3 className="mt-2 font-serif text-2xl">{t(facility.name)}</h3>
                   <p className="mt-1 text-[12px] leading-relaxed text-white/70">
                     {t(facility.description)}
                   </p>
                   <p className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold text-gold">
-                    <Icon name="schedule" size={14} aria-hidden="true" />
+                    <Clock size={14} aria-hidden="true" />
                     <span>{t(facility.hours)}</span>
                   </p>
                 </div>
@@ -525,7 +552,7 @@ export function HomePage() {
                 className="flex h-12 w-12 items-center justify-center rounded-full border border-white/20 text-white transition hover:bg-white/10 disabled:opacity-30"
                 aria-label={t('offers.prev')}
               >
-                <Icon name="arrow_back" size={20} aria-hidden="true" />
+                <ChevronLeft aria-hidden="true" />
               </button>
               <button
                 ref={nextRef}
@@ -534,7 +561,7 @@ export function HomePage() {
                 className="flex h-12 w-12 items-center justify-center rounded-full border border-white/20 text-white transition hover:bg-white/10 disabled:opacity-30"
                 aria-label={t('offers.next')}
               >
-                <Icon name="arrow_forward" size={20} aria-hidden="true" />
+                <ChevronRight aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -608,7 +635,7 @@ export function HomePage() {
                     <p className="text-[13px] font-bold text-forest">{t(review.name)}</p>
                     <p className="mt-0.5 text-[11px] text-muted">{t(review.role)}</p>
                     <p className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
-                      <Icon name="verified" size={13} className="text-forest" aria-hidden="true" />
+                      <Check size={13} aria-hidden="true" className="text-forest" />
                       <span>{t('home.reviews.verified')}</span>
                     </p>
                   </figcaption>
@@ -633,7 +660,7 @@ export function HomePage() {
                 {t('newsletter.text')}
               </p>
               <p className="mt-6 inline-flex items-center gap-2 text-[12px] text-white/50">
-                <Icon name="mark_email_unread" size={17} className="text-gold" aria-hidden="true" />
+                <Mail size={17} aria-hidden="true" className="text-gold" />
                 <span>{t('newsletter.privacy')}</span>
               </p>
             </div>
@@ -659,7 +686,7 @@ export function HomePage() {
                 rel="noopener noreferrer"
                 className="btn-primary btn-sm"
               >
-                <Icon name="chat" size={18} aria-hidden="true" />
+                <Mail size={18} aria-hidden="true" />
                 <span>{t('common.whatsapp')}</span>
               </a>
             </div>

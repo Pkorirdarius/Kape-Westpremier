@@ -1,0 +1,5 @@
+<p>Hello {{ booking.first_name }},</p>
+<p>This is a reminder that booking <strong>{{ booking.reference }}</strong> is still waiting for bank transfer.</p>
+<p>Use booking reference <strong>{{ booking.reference }}</strong> as the payment narration.</p>
+{% if hold_expires_at %}<p>The payment window expires on {{ hold_expires_at }}.</p>{% endif %}
+<p>If payment is not received in time, the room hold is released automatically.</p>

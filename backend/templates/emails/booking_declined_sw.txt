@@ -1,0 +1,7 @@
+Habari {{ booking.guest_name }},
+
+Nafasi yako {{ booking.reference }} imekataliwa.
+
+Tafadhali wasiliana na mapokezi kwa msaada au kujadiliana tarehe nyingine.
+
+{{ hotel.name }}

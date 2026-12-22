@@ -469,6 +469,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payments/{public_id}/bank-proof/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["v1_payments_bank_proof_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments/{reference}/": {
         parameters: {
             query?: never;
@@ -496,6 +512,22 @@ export interface paths {
         put?: never;
         /** @description Development-only helper that completes a payment without a gateway. */
         post: operations["v1_payments_sandbox_complete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/bank-proofs/{proof_id}/download/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_payments_bank_proofs_download_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -631,9 +663,9 @@ export interface paths {
         /**
          * @description Retired unsigned callback path.
          *
-         *     The hosted gateway now posts to the signed IPN endpoint. Keep this route so
-         *     old integrations receive a harmless acknowledgement while the abuse is
-         *     recorded; it can never settle a payment.
+         *     The hosted gateway now posts to /webhooks/card/ipn/. This old path must not
+         *     settle payments or accept provider callbacks; return 410 Gone so stale
+         *     registrations are surfaced during launch testing.
          */
         post: operations["v1_payments_webhooks_card_create"];
         delete?: never;
@@ -652,14 +684,16 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description Signed hosted-checkout IPN.
+         * @description Hosted-checkout IPN trigger.
          *
-         *     Authentication is an HMAC over the exact request body, sent by the gateway
-         *     in its signature header and verified with ``CARD_CALLBACK_SECRET``. No secret
-         *     is placed in the URL or a custom header: URLs are logged by proxies, and the
-         *     HMAC already proves possession of the secret while protecting body integrity.
-         *     Responses stay generic; details go to the append-only event log. The body is
-         *     only a trigger: settlement always re-queries the gateway.
+         *     Pesapal's v3 docs do not document a signed IPN webhook; the IPN carries only
+         *     order identifiers and is treated as an untrusted trigger. Settlement always
+         *     re-queries Pesapal's GetTransactionStatus and only settles when amount,
+         *     currency and merchant reference match the stored payment.
+         *
+         *     Optional HMAC verification is available for a relay/provider that does sign
+         *     the exact body (``CARD_IPN_SIGNATURE_REQUIRED=true`` + ``CARD_CALLBACK_SECRET``).
+         *     Responses stay generic; details go to the append-only event log.
          */
         post: operations["v1_payments_webhooks_card_ipn_create"];
         delete?: never;
@@ -1201,6 +1235,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/frontdesk/alerts/acknowledge/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["v1_staff_frontdesk_alerts_acknowledge_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/frontdesk/bank-transfers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_staff_frontdesk_bank_transfers_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/frontdesk/escalate/": {
         parameters: {
             query?: never;
@@ -1295,6 +1361,87 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["v1_staff_marketing_newsletter_subscribers_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/staff/payments/{reference}/match/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["v1_staff_payments_match_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/payments/{reference}/refresh/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ask the provider for a fresh status, for the front desk to re-check. */
+        post: operations["v1_staff_payments_refresh_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/payments/{reference}/refund/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_staff_payments_refund_retrieve"];
+        put?: never;
+        post: operations["v1_staff_payments_refund_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/payments/{reference}/refund-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_staff_payments_refund_preview_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/payments/review/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_staff_payments_review_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/staff/rates/long-stay-discounts/": {
@@ -1523,6 +1670,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/rooms/{id}/check-out/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Numbered rooms and the front desk's free/occupied view of them. */
+        post: operations["v1_staff_rooms_check_out_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/rooms/{id}/hold/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Numbered rooms and the front desk's free/occupied view of them. */
+        post: operations["v1_staff_rooms_hold_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/rooms/{id}/status/": {
         parameters: {
             query?: never;
@@ -1624,6 +1805,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcknowledgeAlertRequestRequest: {
+            booking_id: number;
+        };
         ActivityResponse: {
             results: components["schemas"]["ActivityRow"][];
         };
@@ -1653,6 +1837,51 @@ export interface components {
             sleeps: number;
             fits_guests: boolean;
             from_price: number | null;
+        };
+        BankProofSummary: {
+            id: number;
+            /** Format: date-time */
+            created_at: string;
+            note: string;
+            original_name: string;
+            size_bytes: number;
+        };
+        BankProofUploadRequest: {
+            reference: string;
+            email?: string;
+            phone?: string;
+            note?: string;
+            /** Format: binary */
+            file: string;
+        };
+        BankQueueItem: {
+            /** Format: uuid */
+            payment_public_id: string;
+            payment_reference: string;
+            booking_id: number;
+            booking_reference: string;
+            guest_name: string;
+            phone: string;
+            amount: number;
+            currency: string;
+            provider_reference: string;
+            status: string;
+            requires_review: boolean;
+            review_reason: string;
+            /** Format: date-time */
+            hold_expires_at: string | null;
+            seconds_left: number | null;
+            overdue: boolean;
+            proof_count: number;
+            /** Format: date-time */
+            latest_proof_at: string | null;
+            proofs: components["schemas"]["BankProofSummary"][];
+            target_minutes: number;
+        };
+        BankQueueResponse: {
+            /** Format: date-time */
+            generated_at: string;
+            items: components["schemas"]["BankQueueItem"][];
         };
         BlogPost: {
             slug: string;
@@ -1767,14 +1996,23 @@ export interface components {
             /** Format: double */
             readonly accommodation_total: number;
             /** Format: double */
+            readonly extra_guest_total: number;
+            /** Format: double */
             readonly meal_total: number;
             /** Format: double */
             readonly discount_total: number;
             /** Format: double */
             readonly total: number;
+            readonly tax_total: number;
+            readonly tax_included: boolean;
             price_breakdown?: unknown;
+            readonly breakdown_lines: components["schemas"]["BreakdownLine"][];
             /** Format: int64 */
             cancellation_cutoff_hours?: number;
+            readonly cancellation_policy: components["schemas"]["CancellationPolicy"];
+            readonly invoice: {
+                [key: string]: unknown;
+            };
             /** Format: date-time */
             free_cancellation_until?: string | null;
             /** Format: date-time */
@@ -1804,8 +2042,26 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
+        BreakdownLine: {
+            code: string;
+            description_en: string;
+            description_sw: string;
+            detail_en: string;
+            detail_sw: string;
+            quantity: number;
+            nights: number;
+            guests: number;
+            unit_amount: number | null;
+            amount: number;
+            is_deduction: boolean;
+        };
         CancelBookingRequest: {
             reason?: string;
+        };
+        CancellationPolicy: {
+            cutoff_hours: number;
+            summary_en: string;
+            summary_sw: string;
         };
         /** @description Minimal guest-safe view for hosted-checkout return/cancel pages. */
         CardPaymentStatus: {
@@ -2048,6 +2304,8 @@ export interface components {
             entity_type: components["schemas"]["EntityTypeEnum"];
             entity_id: number;
             action: components["schemas"]["DeskActionRequestActionEnum"];
+            bank_reference?: string;
+            amount?: number;
         };
         /**
          * @description * `booking` - Room booking
@@ -2202,6 +2460,7 @@ export interface components {
             status: string;
             service: string;
             database: boolean;
+            queue_worker: boolean;
             time: string;
         };
         /**
@@ -2233,6 +2492,12 @@ export interface components {
             /** Format: decimal */
             percent: string;
             active?: boolean;
+        };
+        ManualMatchRequestRequest: {
+            booking_reference: string;
+            note?: string;
+            /** @default true */
+            confirm: boolean;
         };
         MealPlan: {
             readonly id: number;
@@ -2315,6 +2580,29 @@ export interface components {
             needs_confirmation?: boolean;
             /** Format: int64 */
             sort_order?: number;
+        };
+        NewBookingAlert: {
+            booking_id: number;
+            reference: string;
+            guest_name: string;
+            phone: string;
+            room_type: string;
+            /** Format: date */
+            checkin: string;
+            /** Format: date */
+            checkout: string;
+            guests: number;
+            nights: number;
+            amount: number;
+            status: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            deadline_at: string;
+            seconds_remaining: number;
+            /** Format: date-time */
+            acknowledged_at: string | null;
+            acknowledged_by: string;
         };
         /**
          * @description Base for public forms with optional anti-spam fields.
@@ -3023,6 +3311,10 @@ export interface components {
             bank_account_number?: string;
             bank_branch?: string;
             bank_swift?: string;
+            /** @description Guest-facing English bank transfer instructions. */
+            bank_instructions_en?: string;
+            /** @description Guest-facing Kiswahili bank transfer instructions. */
+            bank_instructions_sw?: string;
             /** @description When false, unverified claims (best-rate, airport ride, etc.) are hidden. */
             claims_verified?: boolean;
             google_reviews_enabled?: boolean;
@@ -3058,6 +3350,8 @@ export interface components {
         };
         Payment: {
             reference: string;
+            /** Format: uuid */
+            readonly public_id: string;
             purpose: components["schemas"]["PurposeEnum"];
             purpose_display: string;
             provider: components["schemas"]["PaymentProviderEnum"];
@@ -3080,6 +3374,7 @@ export interface components {
             paid_at?: string | null;
             /** Format: date-time */
             readonly created_at: string;
+            readonly booking_reference: string | null;
             readonly instructions: {
                 [key: string]: unknown;
             };
@@ -3119,10 +3414,40 @@ export interface components {
          * @enum {string}
          */
         PaymentProviderEnum: "mpesa" | "card" | "bank_transfer";
+        PaymentRefreshResponse: {
+            reference: string;
+            /** Format: uuid */
+            public_id: string;
+            provider: string;
+            provider_display: string;
+            status: string;
+            status_display: string;
+            booking_reference: string | null;
+            requires_review: boolean;
+            review_reason: string;
+            changed: boolean;
+            outcome: string;
+            message: string;
+        };
+        PaymentReportGroup: {
+            provider: string;
+            provider_display: string;
+            status: string;
+            status_display: string;
+            count: number;
+            amount: number;
+            settled_amount: number;
+            currency: string;
+        };
         PaymentReportResponse: {
             results: components["schemas"]["PaymentReportRow"][];
+            groups: components["schemas"]["PaymentReportGroup"][];
             count: number;
             total_amount: number;
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            end: string;
         };
         PaymentReportRow: {
             reference: string;
@@ -3143,6 +3468,47 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             paid_at: string | null;
+        };
+        PaymentReviewResponse: {
+            /** Format: date-time */
+            generated_at: string;
+            results: components["schemas"]["PaymentReviewRow"][];
+        };
+        PaymentReviewRow: {
+            reference: string;
+            /** Format: uuid */
+            public_id: string;
+            purpose: string;
+            purpose_display: string;
+            provider: string;
+            provider_display: string;
+            status: string;
+            status_display: string;
+            amount: number;
+            currency: string;
+            booking_reference: string | null;
+            gym_pass_reference: string | null;
+            guest_name: string;
+            phone: string;
+            provider_reference: string;
+            requires_review: boolean;
+            review_reason: string;
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            paid_at: string | null;
+        };
+        PaymentRow: {
+            reference: string;
+            /** Format: uuid */
+            public_id: string;
+            status: string;
+            amount: number;
+            currency: string;
+            booking_reference: string | null;
+            requires_review: boolean;
+            review_reason: string;
         };
         /**
          * @description * `initiated` - Initiated
@@ -3206,8 +3572,11 @@ export interface components {
             /** @description Needs hotel confirmation: pin the correct location on Google Maps. */
             map_query?: string;
             currency?: string;
-            timezone?: string;
+            readonly timezone: string;
+            readonly checkin_time: string | null;
+            readonly checkout_time: string | null;
             readonly cancellation_cutoff_hours: number;
+            readonly cancellation_policy: components["schemas"]["CancellationPolicy"];
             /** Format: int64 */
             hold_ttl_minutes?: number;
             /** Format: int64 */
@@ -3244,6 +3613,10 @@ export interface components {
             bank_account_number?: string;
             bank_branch?: string;
             bank_swift?: string;
+            /** @description Guest-facing English bank transfer instructions. */
+            bank_instructions_en?: string;
+            /** @description Guest-facing Kiswahili bank transfer instructions. */
+            bank_instructions_sw?: string;
             /** @description When false, unverified claims (best-rate, airport ride, etc.) are hidden. */
             claims_verified?: boolean;
             google_reviews_enabled?: boolean;
@@ -3286,6 +3659,10 @@ export interface components {
             undo_seconds: number;
             new_booking_count: number;
             new_booking_window_minutes: number;
+            new_bookings?: {
+                [key: string]: unknown;
+            }[];
+            room_allocation_alerts?: components["schemas"]["RoomAllocationAlert"][];
             items: components["schemas"]["QueueItem"][];
         };
         QuoteRequestRequest: {
@@ -3312,7 +3689,9 @@ export interface components {
             nights: number;
             currency: string;
             nightly_rates: components["schemas"]["NightlyRate"][];
+            room_base_total: number;
             accommodation_total: number;
+            extra_guest_total: number;
             meal_total: number;
             /** Format: double */
             discount_percent: number;
@@ -3322,7 +3701,9 @@ export interface components {
             /** Format: double */
             tax_rate_percent: number;
             total: number;
+            breakdown_lines: components["schemas"]["BreakdownLine"][];
             cancellation_cutoff_hours: number;
+            cancellation_policy: components["schemas"]["CancellationPolicy"];
             /** Format: date-time */
             free_cancellation_until: string | null;
             available_rooms: number;
@@ -3360,6 +3741,43 @@ export interface components {
             /** Format: int64 */
             sort_order?: number;
         };
+        RefundPreview: {
+            reference: string;
+            currency: string;
+            settled_amount: number;
+            refunded_total: number;
+            available: number;
+            policy_amount: number;
+            proposed_amount: number;
+            cancellation_cutoff_hours: number;
+            /** Format: date */
+            booking_checkin: string | null;
+            refunds: components["schemas"]["RefundRow"][];
+        };
+        RefundRequestRequest: {
+            amount?: number;
+            reason: string;
+            /** @default false */
+            use_policy: boolean;
+        };
+        RefundRow: {
+            reference: string;
+            readonly amount: number;
+            currency?: string;
+            reason: string;
+            status?: components["schemas"]["RefundRowStatusEnum"];
+            provider_reference?: string;
+            failure_message?: string;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description * `pending` - Pending
+         *     * `succeeded` - Succeeded
+         *     * `failed` - Failed
+         * @enum {string}
+         */
+        RefundRowStatusEnum: "pending" | "succeeded" | "failed";
         RestaurantSlot: {
             time: string;
             remaining: number;
@@ -3411,11 +3829,23 @@ export interface components {
          * @description * `director` - Director
          *     * `data_manager` - Data manager
          *     * `front_desk` - Front desk
+         *     * `cashier` - Cashier
+         *     * `finance` - Finance
          *     * `marketing` - Marketing
          *     * `ict_admin` - ICT admin
          * @enum {string}
          */
-        RoleEnum: "director" | "data_manager" | "front_desk" | "marketing" | "ict_admin";
+        RoleEnum: "director" | "data_manager" | "front_desk" | "cashier" | "finance" | "marketing" | "ict_admin";
+        RoomAllocationAlert: {
+            id: number;
+            room_type: string;
+            /** Format: date */
+            checkin: string;
+            /** Format: date */
+            checkout: string;
+            /** Format: date-time */
+            created_at: string;
+        };
         RoomBlock: {
             readonly id: number;
             room_type: string;
@@ -3445,6 +3875,11 @@ export interface components {
             quantity?: number;
             reason?: string;
         };
+        RoomHoldRequest: {
+            reason: string;
+            /** Format: date-time */
+            expected_release_at: string;
+        };
         RoomStaff: {
             readonly id: number;
             /** @description Physical room number, e.g. 201. Must be unique in the hotel. */
@@ -3452,6 +3887,13 @@ export interface components {
             readonly room_type: string;
             readonly room_type_name: string;
             status?: components["schemas"]["RoomStatusEnum"];
+            readonly booking_reference: string;
+            /** Format: date-time */
+            readonly expected_release_at: string | null;
+            /** Format: date-time */
+            readonly checked_out_at: string | null;
+            readonly hold_reason: string;
+            readonly release_alert: boolean;
             /** Format: date-time */
             readonly updated_at: string;
         };
@@ -3669,14 +4111,23 @@ export interface components {
             /** Format: double */
             readonly accommodation_total: number;
             /** Format: double */
+            readonly extra_guest_total: number;
+            /** Format: double */
             readonly meal_total: number;
             /** Format: double */
             readonly discount_total: number;
             /** Format: double */
             readonly total: number;
+            readonly tax_total: number;
+            readonly tax_included: boolean;
             price_breakdown?: unknown;
+            readonly breakdown_lines: components["schemas"]["BreakdownLine"][];
             /** Format: int64 */
             cancellation_cutoff_hours?: number;
+            readonly cancellation_policy: components["schemas"]["CancellationPolicy"];
+            readonly invoice: {
+                [key: string]: unknown;
+            };
             /** Format: date-time */
             free_cancellation_until?: string | null;
             /** Format: date-time */
@@ -3755,6 +4206,10 @@ export interface components {
             bank_account_number?: string;
             bank_branch?: string;
             bank_swift?: string;
+            /** @description Guest-facing English bank transfer instructions. */
+            bank_instructions_en?: string;
+            /** @description Guest-facing Kiswahili bank transfer instructions. */
+            bank_instructions_sw?: string;
             /** @description When false, unverified claims (best-rate, airport ride, etc.) are hidden. */
             claims_verified?: boolean;
             google_reviews_enabled?: boolean;
@@ -4555,6 +5010,34 @@ export interface operations {
             };
         };
     };
+    v1_payments_bank_proof_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["BankProofUploadRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["BankProofUploadRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     v1_payments_retrieve: {
         parameters: {
             query?: never;
@@ -4600,6 +5083,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Payment"];
                 };
+            };
+        };
+    };
+    v1_payments_bank_proofs_download_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proof_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -4799,6 +5302,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                /** @description Optional shared secret for a trusted internal relay only. Safaricom Daraja does not send this header; production auth relies on the configured source-IP allow-list. */
                 "X-Callback-Secret"?: string;
             };
             path?: never;
@@ -6325,6 +6829,50 @@ export interface operations {
             };
         };
     };
+    v1_staff_frontdesk_alerts_acknowledge_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcknowledgeAlertRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AcknowledgeAlertRequestRequest"];
+                "multipart/form-data": components["schemas"]["AcknowledgeAlertRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewBookingAlert"];
+                };
+            };
+        };
+    };
+    v1_staff_frontdesk_bank_transfers_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankQueueResponse"];
+                };
+            };
+        };
+    };
     v1_staff_frontdesk_escalate_create: {
         parameters: {
             query?: never;
@@ -6542,6 +7090,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewsletterSubscriberStaff"];
+                };
+            };
+        };
+    };
+    v1_staff_payments_match_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualMatchRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ManualMatchRequestRequest"];
+                "multipart/form-data": components["schemas"]["ManualMatchRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentRow"];
+                };
+            };
+        };
+    };
+    v1_staff_payments_refresh_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentRefreshResponse"];
+                };
+            };
+        };
+    };
+    v1_staff_payments_refund_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundPreview"];
+                };
+            };
+        };
+    };
+    v1_staff_payments_refund_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RefundRequestRequest"];
+                "multipart/form-data": components["schemas"]["RefundRequestRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundRow"];
+                };
+            };
+        };
+    };
+    v1_staff_payments_refund_preview_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundPreview"];
+                };
+            };
+        };
+    };
+    v1_staff_payments_review_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentReviewResponse"];
                 };
             };
         };
@@ -7224,6 +7908,7 @@ export interface operations {
             query?: {
                 end?: string;
                 format?: string;
+                preset?: string;
                 provider?: string;
                 start?: string;
                 status?: string;
@@ -7283,6 +7968,54 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomStaff"];
+                };
+            };
+        };
+    };
+    v1_staff_rooms_check_out_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomStaff"];
+                };
+            };
+        };
+    };
+    v1_staff_rooms_hold_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomHoldRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RoomHoldRequest"];
+                "multipart/form-data": components["schemas"]["RoomHoldRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {

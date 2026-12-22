@@ -60,6 +60,16 @@ def _use_provider(monkeypatch, provider: _FakeProvider) -> None:
     )
 
 
+def test_expiry_schedule_is_registered_every_minute():
+    assert any(
+        item["name"] == "expire-stale-holds"
+        and item["func"] == "apps.bookings.services.bookings.expire_stale_holds"
+        and item["schedule_type"] == "I"
+        and item["minutes"] == 1
+        for item in SCHEDULES
+    )
+
+
 def test_stk_query_schedule_is_registered_in_django_q2():
     assert any(
         item["func"] == "apps.payments.mpesa.query_stale_mpesa_payments"

@@ -67,10 +67,9 @@ class RoomType(TimeStampedModel):
 
     @property
     def from_price(self):
-        plan = self.rate_plans.filter(active=True).order_by("sort_order", "id").first()
-        if plan is None:
-            return None
-        return plan.weekday_rate
+        from apps.bookings.services.pricing import starting_price_for_room_type
+
+        return starting_price_for_room_type(self)
 
 
 class Room(TimeStampedModel):

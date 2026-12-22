@@ -1,61 +1,49 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { AmenityIconBox, Icon } from '../components/icons';
 import { Link } from '../components/LocalizedLink';
 import { usePageMeta } from '../components/Page';
+import { SHOW_TAX_INCLUDED_LABEL } from '../config/prices';
 import { useI18n } from '../i18n-context';
+import { useRooms } from '../lib/query/hooks';
 import { ROOMS, type RoomType } from '../types';
-import type { AmenityKey } from '../components/icons';
-
-interface RoomPhoto {
-  src: string;
-  /** Translation key rendered as the alt text, so EN/SW stay in parity. */
-  altKey: string;
-  /** Crop bias for cards and the detail gallery. */
-  position?: string;
-}
+import { AmenityIcon } from '../components/icons/AmenityIcon';
 
 interface RoomDetail {
   id: string;
   pill: string;
   pillIcon: string;
   pillKey: string;
-  /** Keep the bed in frame when the card crops the photo. */
-  imagePosition: string;
-  images: RoomPhoto[];
-  amenities: Array<{ icon: AmenityKey; key: string }>;
+  images: Array<{ src: string; alt: string }>;
+  amenities: Array<{ icon: string; key: string }>;
 }
 
-const SHARED_AMENITIES: Array<{ icon: AmenityKey; key: string }> = [
+const SHARED_AMENITIES: Array<{ icon: string; key: string }> = [
   { icon: 'wifi', key: 'amenities.wifi' },
   { icon: 'tv', key: 'amenities.tv' },
-  { icon: 'roomService', key: 'amenities.roomService' },
+  { icon: 'room_service', key: 'amenities.roomService' },
   { icon: 'safe', key: 'amenities.safe' },
-  // "Ironing Facilities" and "Ironing box" were the same item; keep one row.
   { icon: 'ironing', key: 'amenities.ironing' },
-  { icon: 'smartCardDoor', key: 'amenities.smartCardDoors' },
+  { icon: 'smart_card_door', key: 'amenities.smartCardDoors' },
 ];
 
-export const ROOM_DETAILS: RoomDetail[] = [
+const ROOM_DETAILS: RoomDetail[] = [
   {
     id: 'superior',
     pill: 'bg-cream/95 text-forest',
     pillIcon: 'star',
     pillKey: 'room.popular',
-    imagePosition: 'center 55%',
-    images: roomPhotos('room.superior.name', [
-      // This is the bed photo that previously sat third in the gallery.
-      ['/images/room-superior-3.webp', 'rooms.superior.bedAlt'],
-      '/images/room-standard.webp',
+    images: roomPhotos('Superior Room', [
+      '/images/room-superior-3.webp',
       '/images/room-superior-2.webp',
+      '/images/room-standard.webp',
       '/images/room-superior-4.webp',
       '/images/room-superior-5.webp',
       '/images/room-superior-6.webp',
     ]),
     amenities: [
       ...SHARED_AMENITIES,
-      { icon: 'orthopedicMattress', key: 'amenities.orthopedic' },
-      { icon: 'roomSize', key: 'amenities.spacious' },
+      { icon: 'orthopedic_mattress', key: 'amenities.orthopedic' },
+      { icon: 'room_size', key: 'amenities.spacious' },
     ],
   },
   {
@@ -63,26 +51,23 @@ export const ROOM_DETAILS: RoomDetail[] = [
     pill: 'bg-gold text-forest-dark',
     pillIcon: 'check_circle',
     pillKey: 'room.spacious',
-    imagePosition: 'center 55%',
-    images: roomPhotos('room.deluxe.name', [
-      // The second gallery photo is the clearest bed shot in this set; the
-      // third also shows the bed and stays immediately after it.
-      ['/images/room-deluxe-2.webp', 'rooms.deluxe.bedAlt'],
-      ['/images/room-deluxe-3.webp', 'rooms.deluxe.bedAlt'],
+    images: roomPhotos('Deluxe Room', [
+      '/images/room-deluxe-2.webp',
+      '/images/room-deluxe-3.webp',
       '/images/room-deluxe.webp',
       '/images/room-deluxe-4.webp',
       '/images/room-deluxe-5.webp',
       '/images/room-deluxe-6.webp',
       '/images/room-deluxe-7.webp',
-      ['/images/room-deluxe-8.webp', 'rooms.deluxe.balconyAlt'],
-      ['/images/room-deluxe-9.webp', 'rooms.deluxe.balconyAlt'],
-      ['/images/room-deluxe-10.webp', 'rooms.deluxe.balconyAlt'],
-      ['/images/room-deluxe-11.webp', 'rooms.deluxe.balconyAlt'],
+      ['/images/room-deluxe-8.webp', 'Deluxe Room with balcony'],
+      ['/images/room-deluxe-9.webp', 'Deluxe Room with balcony'],
+      ['/images/room-deluxe-10.webp', 'Deluxe Room with balcony'],
+      ['/images/room-deluxe-11.webp', 'Deluxe Room with balcony'],
     ]),
     amenities: [
       ...SHARED_AMENITIES,
-      { icon: 'orthopedicMattress', key: 'amenities.orthopedic' },
-      { icon: 'roomSize', key: 'amenities.spacious' },
+      { icon: 'orthopedic_mattress', key: 'amenities.orthopedic' },
+      { icon: 'room_size', key: 'amenities.spacious' },
       { icon: 'fridge', key: 'amenities.fridge' },
       { icon: 'balcony', key: 'amenities.balcony' },
     ],
@@ -92,20 +77,19 @@ export const ROOM_DETAILS: RoomDetail[] = [
     pill: 'bg-cream/95 text-forest',
     pillIcon: 'group',
     pillKey: 'room.shared',
-    imagePosition: 'center',
     // No Twin Room photos have been supplied yet; these are the original
     // placeholders and stay in place until the real images are added.
-    images: roomPhotos('room.twin.name', [
+    images: roomPhotos('Twin Room', [
+      '/images/room-twin-4.webp',
       '/images/room-gallery-3.webp',
       '/images/room-gallery-4.webp',
       '/images/room-twin-3.webp',
-      '/images/room-twin-4.webp',
     ]),
     amenities: [
       ...SHARED_AMENITIES,
-      { icon: 'singleBeds', key: 'amenities.singleBeds' },
-      { icon: 'orthopedicMattress', key: 'amenities.orthopedic' },
-      { icon: 'roomSize', key: 'amenities.spacious' },
+      { icon: 'single_beds', key: 'amenities.singleBeds' },
+      { icon: 'orthopedic_mattress', key: 'amenities.orthopedic' },
+      { icon: 'room_size', key: 'amenities.spacious' },
       { icon: 'fridge', key: 'amenities.fridge' },
     ],
   },
@@ -114,9 +98,8 @@ export const ROOM_DETAILS: RoomDetail[] = [
     pill: 'bg-gold text-forest-dark',
     pillIcon: 'work',
     pillKey: 'room.vip',
-    imagePosition: 'center 55%',
-    images: roomPhotos('room.ensuite.name', [
-      ['/images/room-mara.webp', 'rooms.ensuite.bedAlt'],
+    images: roomPhotos('En-suite Room', [
+      '/images/room-mara.webp',
       '/images/room-mara-2.webp',
       '/images/room-mara-3.webp',
       '/images/room-mara-4.webp',
@@ -129,14 +112,19 @@ export const ROOM_DETAILS: RoomDetail[] = [
       '/images/room-mara-11.webp',
     ]),
     amenities: [
-      ...SHARED_AMENITIES,
-      { icon: 'orthopedicMattress', key: 'amenities.orthopedic' },
-      { icon: 'roomSize', key: 'amenities.spacious' },
+      { icon: 'wifi', key: 'amenities.wifi' },
+      { icon: 'tv', key: 'amenities.tv' },
+      { icon: 'room_service', key: 'amenities.roomService' },
+      { icon: 'safe', key: 'amenities.safe' },
+      { icon: 'ironing', key: 'amenities.ironing' },
+      { icon: 'smart_card_door', key: 'amenities.smartCardDoors' },
+      { icon: 'orthopedic_mattress', key: 'amenities.orthopedic' },
+      { icon: 'room_size', key: 'amenities.spacious' },
       { icon: 'fridge', key: 'amenities.fridge' },
       { icon: 'microwave', key: 'amenities.microwave' },
-      { icon: 'miniKitchenette', key: 'amenities.miniKitchenette' },
-      { icon: 'ipPhone', key: 'amenities.ipPhone' },
-      { icon: 'loungeArea', key: 'amenities.loungeFour' },
+      { icon: 'mini_kitchenette', key: 'amenities.miniKitchenette' },
+      { icon: 'ip_phone', key: 'amenities.ipPhone' },
+      { icon: 'lounge_area', key: 'amenities.loungeFour' },
     ],
   },
 ];
@@ -145,48 +133,60 @@ function thumbnailSrc(src: string): string {
   return src.replace(/\.webp$/, '-thumb.webp');
 }
 
-type PhotoSource = string | readonly [src: string, altKey: string];
+type PhotoSource = string | readonly [src: string, alt: string];
 
-function roomPhotos(roomAltKey: string, sources: PhotoSource[]): RoomPhoto[] {
+function roomPhotos(room: string, sources: PhotoSource[]): Array<{ src: string; alt: string }> {
+  const altKey =
+    room === 'Superior Room'
+      ? 'rooms.alt.superiorBed'
+      : room === 'Deluxe Room'
+        ? 'rooms.alt.deluxeBed'
+        : room === 'Twin Room'
+          ? 'rooms.alt.twinBeds'
+          : 'rooms.alt.ensuiteBed';
   return sources.map((source) =>
     typeof source === 'string'
-      ? { src: source, altKey: roomAltKey }
-      : { src: source[0], altKey: source[1] },
+      ? { src: source, alt: altKey }
+      : { src: source[0], alt: 'rooms.alt.deluxeBalcony' },
   );
 }
 
-function RoomCard({ room, detail }: { room: RoomType; detail: RoomDetail }) {
+function RoomCard({
+  room,
+  detail,
+  fromPrice,
+}: {
+  room: RoomType;
+  detail: RoomDetail;
+  fromPrice: number | null | undefined;
+}) {
   const { t, formatMoney } = useI18n();
   const [activeImage, setActiveImage] = useState(0);
   const prefix = room.nameKey.replace('.name', '');
-  const photo = detail.images[activeImage];
 
   return (
     <article
       id={room.id}
       data-content-defer=""
-      className="scroll-mt-24 overflow-hidden rounded-[28px] border border-line bg-white shadow-soft"
+      className="overflow-hidden rounded-[28px] border border-line bg-white shadow-soft scroll-mt-24"
     >
       <div className="grid lg:grid-cols-[1.08fr_1fr]">
         <div className="p-3 sm:p-4">
           <div>
             <div className="relative aspect-[16/11] overflow-hidden rounded-2xl bg-sand">
               <img
-                src={photo.src}
-                srcSet={`${thumbnailSrc(photo.src)} 600w, ${photo.src.replace(/\.webp$/, '-800.webp')} 800w, ${photo.src} 1200w`}
+                src={detail.images[activeImage].src}
+                srcSet={`${thumbnailSrc(detail.images[activeImage].src)} 600w, ${detail.images[activeImage].src.replace(/\.webp$/, '-800.webp')} 800w, ${detail.images[activeImage].src} 1200w`}
                 sizes="(min-width: 1024px) 55vw, 100vw"
-                alt={t(photo.altKey)}
+                alt={t(detail.images[activeImage].alt)}
                 className="h-full w-full object-cover object-center transition-[transform,opacity] duration-300 ease-out"
-                style={{ objectPosition: photo.position ?? detail.imagePosition }}
                 loading="lazy"
-                decoding="async"
               />
               <span className={`pill absolute left-4 top-4 ${detail.pill}`}>
-                <Icon name={detail.pillIcon} size={14} />
+                <AmenityIcon name={detail.pillIcon === 'check_circle' ? 'free_cancellation' : 'sleeps'} size={14} />
                 <span>{t(detail.pillKey)}</span>
               </span>
-              <span className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-forest/90 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur">
-                <Icon name="freeCancellation" size={14} />
+              <span className="absolute bottom-4 left-4 rounded-full bg-forest/90 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur">
                 {t('common.freeCancellation')}
               </span>
             </div>
@@ -208,15 +208,13 @@ function RoomCard({ room, detail }: { room: RoomType; detail: RoomDetail }) {
                         : 'opacity-75 ring-1 ring-line hover:opacity-100'
                     }`}
                     aria-pressed={selected}
-                    aria-label={t(image.altKey)}
+                    aria-label={t(image.alt)}
                   >
                     <img
                       src={thumbnailSrc(image.src)}
                       alt=""
-                      className="aspect-[4/3] w-full object-cover object-center"
-                      style={{ objectPosition: image.position ?? detail.imagePosition }}
+                      className="aspect-[4/3] w-full object-cover"
                       loading="lazy"
-                      decoding="async"
                     />
                   </button>
                 );
@@ -226,23 +224,22 @@ function RoomCard({ room, detail }: { room: RoomType; detail: RoomDetail }) {
         </div>
 
         <div className="flex flex-col p-6 sm:p-8">
-          <div>
-            <p className="eyebrow">{t(`${prefix}.tagline`)}</p>
-            <h2 className="heading-sm mt-2">{t(room.nameKey)}</h2>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="eyebrow">{t(`${prefix}.tagline`)}</p>
+              <h2 className="heading-sm mt-2">{t(room.nameKey)}</h2>
+            </div>
+            <span className="shrink-0" aria-hidden="true" />
           </div>
           <p className="mt-3 text-sm leading-relaxed text-muted">{t(`${prefix}.description`)}</p>
 
           <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[12px] font-semibold text-forest">
             <span className="inline-flex items-center gap-1.5">
-              <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center text-gold-deep">
-                <Icon name={room.bedIcon} size={17} />
-              </span>
+              <AmenityIcon name="king_bed" size={17} className="shrink-0 text-gold-deep" />
               <span>{t(room.bedKey)}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center text-gold-deep">
-                <Icon name="guests" size={17} />
-              </span>
+              <AmenityIcon name="sleeps" size={17} className="shrink-0 text-gold-deep" />
               <span>{t(`room.sleeps${room.sleeps}`)}</span>
             </span>
           </div>
@@ -252,11 +249,13 @@ function RoomCard({ room, detail }: { room: RoomType; detail: RoomDetail }) {
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted">
               {t('rooms.amenities')}
             </p>
-            <div className="mt-3 grid grid-cols-1 gap-2.5 text-[12px] font-medium text-ink/80 min-[420px]:grid-cols-2">
+            <div className="mt-3 grid grid-cols-2 gap-2.5 text-[12px] font-medium text-ink/80">
               {detail.amenities.map((amenity) => (
-                <span key={amenity.key} className="flex min-w-0 items-start gap-2">
-                  <AmenityIconBox name={amenity.icon} />
-                  <span className="min-w-0 leading-snug">{t(amenity.key)}</span>
+                <span key={amenity.key} className="flex min-h-8 items-start gap-2">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gold-pale text-gold-deep">
+                    <AmenityIcon name={amenity.icon} size={18} />
+                  </span>
+                  <span className="leading-5">{t(amenity.key)}</span>
                 </span>
               ))}
             </div>
@@ -267,10 +266,13 @@ function RoomCard({ room, detail }: { room: RoomType; detail: RoomDetail }) {
               <div>
                 <p className="text-[11px] font-semibold text-muted">{t('common.from')}</p>
                 <p className="mt-0.5 text-2xl font-bold tracking-tight text-forest">
-                  KES {formatMoney(room.fromPrice)}{' '}
-                  <span className="text-[11px] font-semibold text-muted">{t('common.perNight')}</span>
+                  {fromPrice == null
+                    ? t('common.rateUnavailable')
+                    : `KES ${formatMoney(fromPrice)} ${t('common.perNight')}`}
                 </p>
-                <p className="mt-1 text-[11px] text-muted">{t('common.taxesIncluded')}</p>
+                {SHOW_TAX_INCLUDED_LABEL ? (
+                  <p className="mt-1 text-[11px] text-muted">{t('common.taxesIncluded')}</p>
+                ) : null}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link to={`/booking?room=${room.id}`} className="btn-primary btn-sm">
@@ -291,6 +293,7 @@ function RoomCard({ room, detail }: { room: RoomType; detail: RoomDetail }) {
 export function RoomsPage() {
   const { t } = useI18n();
   const { hash } = useLocation();
+  const roomsQuery = useRooms();
   usePageMeta(t('meta.rooms.title'), t('meta.rooms.description'));
 
   useEffect(() => {
@@ -319,14 +322,16 @@ export function RoomsPage() {
             </div>
             <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-[12px] font-semibold text-forest">
               {[
-                { icon: 'freeCancellation', key: 'common.freeCancellation' },
+                { icon: 'event_available', key: 'common.freeCancellation' },
                 { icon: 'wifi', key: 'amenities.wifi' },
                 { icon: 'local_parking', key: 'home.hero.parking' },
               ].map((item) => (
                 <span key={item.key} className="inline-flex items-center gap-1.5">
-                  <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center text-gold-deep">
-                    <Icon name={item.icon} size={17} />
-                  </span>
+                  <AmenityIcon
+                    name={item.icon === 'wifi' ? 'wifi' : item.icon === 'event_available' ? 'free_cancellation' : 'sleeps'}
+                    size={17}
+                    className="shrink-0 text-gold-deep"
+                  />
                   <span>{t(item.key)}</span>
                 </span>
               ))}
@@ -340,19 +345,16 @@ export function RoomsPage() {
                 sizes="(min-width: 1024px) 45vw, 100vw"
                 alt={t('rooms.heroAlt')}
                 fetchPriority="high"
-                className="aspect-[5/4] w-full object-cover object-center"
-                decoding="async"
+                className="aspect-[5/4] w-full object-cover"
               />
             </div>
             <div className="absolute -bottom-5 left-4 right-8 rounded-2xl border border-line bg-white p-4 shadow-soft sm:left-8 sm:right-auto sm:w-72">
               <p className="flex items-center gap-2 text-[12px] font-bold text-forest">
-                <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center text-gold-deep">
-                  <Icon name="verified" size={18} />
-                </span>
+                <AmenityIcon name="free_cancellation" size={18} className="shrink-0 text-gold-deep" />
                 <span>{t('booking.bestRate')}</span>
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-muted">
-                {t('booking.freeCancelShort')}
+                {t('booking.cancellationTerms')}
               </p>
             </div>
           </div>
@@ -370,7 +372,15 @@ export function RoomsPage() {
           <div className="mt-12 flex flex-col gap-8">
             {ROOMS.map((room) => {
               const detail = ROOM_DETAILS.find((item) => item.id === room.id);
-              return detail ? <RoomCard key={room.id} room={room} detail={detail} /> : null;
+              const fromPrice = roomsQuery.data?.find((row) => row.slug === room.id)?.from_price;
+              return detail ? (
+                <RoomCard
+                  key={room.id}
+                  room={room}
+                  detail={detail}
+                  fromPrice={fromPrice}
+                />
+              ) : null;
             })}
           </div>
         </div>
@@ -380,12 +390,12 @@ export function RoomsPage() {
         <div className="container-page grid gap-6 md:grid-cols-3">
           {[
             { icon: 'wifi', title: 'amenities.wifi', text: 'rooms.wifi.text' },
-            { icon: 'freeCancellation', title: 'common.freeCancellation', text: 'summary.freeCancel' },
-            { icon: 'support_agent', title: 'rooms.support.title', text: 'rooms.support.text' },
+            { icon: 'free_cancellation', title: 'common.cancellationPolicy', text: 'booking.cancellationTerms' },
+            { icon: 'room_service', title: 'rooms.support.title', text: 'rooms.support.text' },
           ].map((item) => (
             <div key={item.title} className="flex items-start gap-3">
               <span className="icon-tile">
-                <Icon name={item.icon} size={24} />
+                <AmenityIcon name={item.icon} size={24} />
               </span>
               <div>
                 <h2 className="text-sm font-bold text-forest">{t(item.title)}</h2>

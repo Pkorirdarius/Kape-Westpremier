@@ -15,8 +15,15 @@ def payment_summary(payment: Payment) -> dict:
         from .providers.card import BankTransferProvider
 
         instructions = BankTransferProvider().instructions()
+        if payment.booking_id:
+            instructions = {
+                **instructions,
+                "reference": payment.booking.reference,
+                "narration": payment.booking.reference,
+            }
     return {
         "reference": payment.reference,
+        "public_id": str(payment.public_id),
         "provider": payment.provider,
         "provider_display": payment.get_provider_display(),
         "status": payment.status,
@@ -63,11 +70,13 @@ class PaymentSerializer(serializers.ModelSerializer):
     provider_display = serializers.CharField(source="get_provider_display")
     purpose_display = serializers.CharField(source="get_purpose_display")
     instructions = serializers.SerializerMethodField()
+    booking_reference = serializers.CharField(source="booking.reference", read_only=True, allow_null=True)
 
     class Meta:
         model = Payment
         fields = (
             "reference",
+            "public_id",
             "purpose",
             "purpose_display",
             "provider",
@@ -85,6 +94,7 @@ class PaymentSerializer(serializers.ModelSerializer):
             "review_reason",
             "paid_at",
             "created_at",
+            "booking_reference",
             "instructions",
         )
 
@@ -185,4 +195,17 @@ class CardVerificationRequestSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 {"detail": "Provide the email or phone used for the booking."}
             )
+        return attrs
+
+
+class BankProofUploadSerializer(serializers.Serializer):
+    reference = serializers.CharField(max_length=24)
+    email = serializers.EmailField(required=False, allow_blank=True)
+    phone = serializers.CharField(max_length=32, required=False, allow_blank=True)
+    note = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    file = serializers.FileField()
+
+    def validate(self, attrs):
+        if not (attrs.get("email") or attrs.get("phone")):
+            raise serializers.ValidationError({"detail": "Provide the email or phone used for the booking."})
         return attrs

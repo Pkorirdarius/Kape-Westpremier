@@ -15,8 +15,7 @@ import {
   bookingLookupSchema,
   fieldErrorKeys,
   normaliseKenyanPhone,
-} from '../lib/validation';import { Icon } from '../components/icons';
-
+} from '../lib/validation';
 
 type Outcome =
   | 'pending'
@@ -315,6 +314,10 @@ export function PaymentStatusPage({ intent }: PaymentStatusPageProps) {
     Boolean(contact) &&
     !checking &&
     (attempts >= MAX_ATTEMPTS || Boolean(checkError) || viewOutcome !== 'pending');
+  const stateTitleKey =
+    checkError?.kind === 'not_found'
+      ? 'payment.check.notFoundTitle'
+      : `payment.check.state.${viewOutcome}.title`;
 
   return (
     <>
@@ -392,7 +395,9 @@ export function PaymentStatusPage({ intent }: PaymentStatusPageProps) {
                     </div>
                   </div>
                   <p className="mt-3 inline-flex items-start gap-2 rounded-xl bg-sand/60 px-3 py-2 text-[11px] leading-relaxed text-muted">
-                    <Icon name="lock" size={15} aria-hidden="true" />
+                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                      lock
+                    </span>
                     <span>{t('payment.check.contactHint')}</span>
                   </p>
                   <button type="submit" className="btn-primary mt-6" disabled={checking}>
@@ -414,7 +419,7 @@ export function PaymentStatusPage({ intent }: PaymentStatusPageProps) {
                       tabIndex={-1}
                       className="heading-sm mt-2 outline-none"
                     >
-                      {t(`payment.check.state.${viewOutcome}.title`)}
+                      {t(stateTitleKey)}
                     </h2>
                     <p className="mt-2 text-sm leading-relaxed text-muted">
                       {checkError?.message ?? t(`payment.check.state.${viewOutcome}.text`)}

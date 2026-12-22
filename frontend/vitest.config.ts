@@ -20,5 +20,16 @@ export default defineConfig({
     restoreMocks: true,
     clearMocks: true,
     include: ['src/**/*.test.{ts,tsx}'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'text-summary', 'lcov'],
+      thresholds: {
+        statements: 80,
+        branches: 74,
+        // Node 26/V8 can count a slightly different function set than Node 25.
+        functions: 76,
+        lines: 81,
+      },
+    },
   },
 });

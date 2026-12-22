@@ -63,6 +63,8 @@ class HotelSettingAdmin(admin.ModelAdmin):
                 "bank_account_number",
                 "bank_branch",
                 "bank_swift",
+                "bank_instructions_en",
+                "bank_instructions_sw",
             )
         }),
         ("Publishing and privacy", {

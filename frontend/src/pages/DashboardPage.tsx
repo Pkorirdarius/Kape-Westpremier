@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { BrandLockup } from '../components/Logo';
 import { Link } from '../components/LocalizedLink';
+import { PaymentsPanel } from '../components/PaymentsPanel';
 
 import { usePageMeta } from '../components/Page';
 import { useToast } from '../components/ToastProvider';
@@ -25,17 +26,20 @@ import {
   useFrontDeskActionMutation,
   useFrontDeskActivity,
   useFrontDeskQueue,
+  useHotelSettings,
   useOccupancyReport,
   usePaymentReport,
   useStaffLoginMutation,
   useStaffLogoutMutation,
   useStaffMe,
   useStaffOverview,
+  useStaffRoomCheckoutMutation,
+  useStaffRoomHoldMutation,
   useStaffRoomStatusMutation,
   useStaffRooms,
 } from '../lib/query/hooks';
-import { addDaysISO, todayISO } from '../utils';import { Icon } from '../components/icons';
-
+import { addDaysISO, todayISO } from '../utils';
+import { ROOMS } from '../types';
 
 interface RecentAction {
   action: DeskAction;
@@ -99,16 +103,17 @@ function secondsUntil(iso: string, now: number): number {
   return Math.max(0, Math.ceil((target - now) / 1000));
 }
 
-function formatClock(iso: string, language: string): string {
+function formatClock(iso: string, language: string, timeZone: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
   return new Intl.DateTimeFormat(localeFor(language), {
     hour: '2-digit',
     minute: '2-digit',
+    timeZone,
   }).format(date);
 }
 
-function formatStamp(iso: string, language: string): string {
+function formatStamp(iso: string, language: string, timeZone: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
   return new Intl.DateTimeFormat(localeFor(language), {
@@ -116,7 +121,60 @@ function formatStamp(iso: string, language: string): string {
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone,
   }).format(date);
+}
+
+function localDateTimeInput(iso: string, timeZone: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`;
+}
+
+function hotelDateTimeToIso(value: string, timeZone: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+  const [, year, month, day, hour, minute] = match;
+  const target = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute));
+  let timestamp = target;
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(new Date(timestamp));
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    const represented = Date.UTC(
+      Number(values.year),
+      Number(values.month) - 1,
+      Number(values.day),
+      Number(values.hour),
+      Number(values.minute),
+    );
+    const difference = target - represented;
+    if (!difference) break;
+    timestamp += difference;
+  }
+
+  const result = new Date(timestamp);
+  return localDateTimeInput(result.toISOString(), timeZone) === value
+    ? result.toISOString()
+    : null;
 }
 
 function displayName(user: User): string {
@@ -181,7 +239,9 @@ function ViewSiteLink() {
       to="/"
       className="hidden min-h-[40px] items-center gap-1.5 rounded-full border border-white/15 px-3 text-[11px] font-semibold text-white/70 transition hover:text-white sm:inline-flex"
     >
-      <Icon name="open_in_new" size={16} aria-hidden="true" />
+      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+        open_in_new
+      </span>
       <span>{t('dash.viewSite')}</span>
     </Link>
   );
@@ -232,7 +292,9 @@ function LoginScreen({ notice }: { notice?: string | null }) {
       <main className="flex flex-1 items-center justify-center px-4 py-10">
         <section className="w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.06] p-6 shadow-lift backdrop-blur sm:p-8">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gold/15 text-gold ring-1 ring-gold/25">
-            <Icon name="badge" size={24} aria-hidden="true" />
+            <span className="material-symbols-outlined text-[24px]" aria-hidden="true">
+              badge
+            </span>
           </span>
           <h1 className="mt-5 font-serif text-3xl text-white">{t('dash.login.title')}</h1>
           <p className="mt-2 text-sm leading-relaxed text-white/55">{t('dash.login.subtitle')}</p>
@@ -315,11 +377,22 @@ function LoginScreen({ notice }: { notice?: string | null }) {
   );
 }
 
-function RoomsPanel() {
-  const { t } = useI18n();
+function RoomsPanel({
+  hotelTimezone,
+  hotelTimezoneReady,
+}: {
+  hotelTimezone: string;
+  hotelTimezoneReady: boolean;
+}) {
+  const { t, language } = useI18n();
   const { showToast } = useToast();
   const rooms = useStaffRooms();
   const statusMutation = useStaffRoomStatusMutation();
+  const checkoutMutation = useStaffRoomCheckoutMutation();
+  const holdMutation = useStaffRoomHoldMutation();
+  const [holdRoomId, setHoldRoomId] = useState<number | null>(null);
+  const [holdReason, setHoldReason] = useState('');
+  const [expectedReleaseAt, setExpectedReleaseAt] = useState('');
 
   const rows = [...(rooms.data ?? [])].sort((a, b) =>
     a.number.localeCompare(b.number, undefined, { numeric: true }),
@@ -329,7 +402,7 @@ function RoomsPanel() {
   const hasProvisional = rows.some((room) => room.number.startsWith('TWIN-'));
 
   const changeStatus = async (room: StaffRoom) => {
-    const target = room.status === 'free' ? 'occupied' : 'free';
+    const target = room.status === 'occupied' || room.booking_reference ? 'free' : 'occupied';
     try {
       await statusMutation.mutateAsync({ id: room.id, status: target });
       showToast(
@@ -343,6 +416,37 @@ function RoomsPanel() {
       );
     } catch {
       showToast(t('dash.rooms.toggleError'), 'error');
+    }
+  };
+
+  const recordCheckout = async (room: StaffRoom) => {
+    try {
+      await checkoutMutation.mutateAsync(room.id);
+      showToast(t('dash.rooms.checkedOut'), 'success');
+    } catch {
+      showToast(t('dash.rooms.checkOutError'), 'error');
+    }
+  };
+
+  const saveHold = async (event: FormEvent<HTMLFormElement>, room: StaffRoom) => {
+    event.preventDefault();
+    const releaseAt = hotelDateTimeToIso(expectedReleaseAt, hotelTimezone);
+    if (!releaseAt || !hotelTimezoneReady) {
+      showToast(t('dash.rooms.holdError'), 'error');
+      return;
+    }
+    try {
+      await holdMutation.mutateAsync({
+        id: room.id,
+        reason: holdReason.trim(),
+        expected_release_at: releaseAt,
+      });
+      setHoldRoomId(null);
+      setHoldReason('');
+      setExpectedReleaseAt('');
+      showToast(t('dash.rooms.holdSaved'), 'success');
+    } catch {
+      showToast(t('dash.rooms.holdError'), 'error');
     }
   };
 
@@ -384,7 +488,9 @@ function RoomsPanel() {
 
       {hasProvisional ? (
         <p className="mt-4 flex items-start gap-2 rounded-xl border border-amber-300/20 bg-amber-400/[0.07] px-3 py-2 text-[11px] leading-relaxed text-amber-100/80">
-          <Icon name="info" size={16} className="text-amber-200" aria-hidden="true" />
+          <span className="material-symbols-outlined text-[16px] text-amber-200" aria-hidden="true">
+            info
+          </span>
           <span>{t('dash.rooms.provisional')}</span>
         </p>
       ) : null}
@@ -411,6 +517,8 @@ function RoomsPanel() {
             <tbody className="divide-y divide-white/5">
               {rows.map((room) => {
                 const occupied = room.status === 'occupied';
+                const hasAllocation = Boolean(room.booking_reference);
+                const canRelease = occupied || hasAllocation;
                 return (
                   <tr key={room.id}>
                     <td className="py-2 pr-3 font-bold text-white">{room.number}</td>
@@ -425,23 +533,114 @@ function RoomsPanel() {
                       >
                         {t(occupied ? 'dash.rooms.status.occupied' : 'dash.rooms.status.free')}
                       </span>
+                      {room.expected_release_at ? (
+                        <p className="mt-1 text-[10px] text-white/55">
+                          {formatStamp(room.expected_release_at, language, hotelTimezone)}
+                        </p>
+                      ) : null}
+                      {room.release_alert ? (
+                        <p role="alert" className="mt-2 max-w-xs rounded-lg bg-red-500/15 p-2 text-left text-[10px] leading-relaxed text-red-100">
+                          {t('dash.rooms.releaseAlert', { number: room.number })}
+                        </p>
+                      ) : null}
                     </td>
                     <td className="py-2 pr-3 text-right">
-                      <button
-                        type="button"
-                        disabled={statusMutation.isPending}
-                        aria-label={t(
-                          occupied ? 'dash.rooms.markFree.aria' : 'dash.rooms.markOccupied.aria',
-                          { number: room.number },
-                        )}
-                        onClick={() => void changeStatus(room)}
-                        className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-gold/40 px-3 text-[11px] font-bold text-gold transition hover:bg-gold/10 disabled:opacity-50"
-                      >
-                        <Icon name={occupied ? 'cancel' : 'check_circle'} size={15} aria-hidden="true" />
-                        <span>
-                          {t(occupied ? 'dash.rooms.markFree' : 'dash.rooms.markOccupied')}
-                        </span>
-                      </button>
+                      <div className="flex flex-col items-end gap-2">
+                        <button
+                          type="button"
+                          disabled={statusMutation.isPending}
+                          aria-label={t(
+                            canRelease ? 'dash.rooms.markFree.aria' : 'dash.rooms.markOccupied.aria',
+                            { number: room.number },
+                          )}
+                          onClick={() => void changeStatus(room)}
+                          className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-gold/40 px-3 text-[11px] font-bold text-gold transition hover:bg-gold/10 disabled:opacity-50"
+                        >
+                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                            {canRelease ? 'cancel' : 'check_circle'}
+                          </span>
+                          <span>
+                            {t(canRelease ? 'dash.rooms.markFree' : 'dash.rooms.markOccupied')}
+                          </span>
+                        </button>
+                        {hasAllocation ? (
+                          <>
+                            {!room.checked_out_at ? (
+                              <button
+                                type="button"
+                                disabled={checkoutMutation.isPending}
+                                onClick={() => void recordCheckout(room)}
+                                className="min-h-[32px] rounded-full border border-white/20 px-3 text-[10px] font-semibold text-white/80 disabled:opacity-50"
+                              >
+                                {t('dash.rooms.checkOut')}
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHoldRoomId(holdRoomId === room.id ? null : room.id);
+                                setHoldReason(room.hold_reason);
+                                setExpectedReleaseAt(
+                                  room.expected_release_at
+                                    ? localDateTimeInput(room.expected_release_at, hotelTimezone)
+                                    : '',
+                                );
+                              }}
+                              className="min-h-[32px] rounded-full border border-gold/40 px-3 text-[10px] font-semibold text-gold"
+                            >
+                              {t('dash.rooms.hold')}
+                            </button>
+                          </>
+                        ) : null}
+                        {holdRoomId === room.id ? (
+                          <form
+                            className="w-64 space-y-2 rounded-xl border border-white/15 bg-forest-dark p-3 text-left"
+                            onSubmit={(event) => void saveHold(event, room)}
+                          >
+                            <label className="block text-[10px] text-white/75">
+                              {t('dash.rooms.holdReason')}
+                              <input
+                                required
+                                maxLength={200}
+                                value={holdReason}
+                                onChange={(event) => setHoldReason(event.target.value)}
+                                className="mt-1 w-full rounded-lg border border-white/20 bg-white/10 px-2 py-2 text-[11px] text-white"
+                              />
+                            </label>
+                            <label className="block text-[10px] text-white/75">
+                              {t('dash.rooms.expectedRelease')}
+                              <input
+                                required
+                                type="datetime-local"
+                                value={expectedReleaseAt}
+                                onChange={(event) => setExpectedReleaseAt(event.target.value)}
+                                className="mt-1 w-full rounded-lg border border-white/20 bg-white/10 px-2 py-2 text-[11px] text-white"
+                              />
+                            </label>
+                            {!hotelTimezoneReady ? (
+                            <p role="alert" className="text-[10px] text-red-200">
+                              {t('dash.rooms.timezoneUnavailable')}
+                            </p>
+                            ) : null}
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setHoldRoomId(null)}
+                                className="min-h-[32px] px-2 text-[10px] text-white/70"
+                              >
+                                {t('dash.rooms.cancelHold')}
+                              </button>
+                              <button
+                                type="submit"
+                                disabled={holdMutation.isPending || !hotelTimezoneReady}
+                                className="btn-gold btn-sm"
+                              >
+                                {t('dash.rooms.saveHold')}
+                              </button>
+                            </div>
+                          </form>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -576,7 +775,9 @@ function ReportsPanel() {
               href={paymentReportCsvUrl({ start, end })}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-gold/40 px-3 text-[11px] font-bold text-gold transition hover:bg-gold/10"
             >
-              <Icon name="download" size={16} aria-hidden="true" />
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                download
+              </span>
               <span>{t('dash.reports.download')}</span>
             </a>
           </div>
@@ -758,6 +959,8 @@ function FrontDeskBoard({ user }: { user: User }) {
   const [hiddenItems, setHiddenItems] = useState<Set<string>>(() => new Set());
 
   const queue = useFrontDeskQueue({ poll: true });
+  const hotelSettings = useHotelSettings();
+  const hotelTimezone = hotelSettings.data?.timezone ?? 'Africa/Nairobi';
   const activity = useFrontDeskActivity(12);
   const today = todayISO();
   const overview = useStaffOverview(today);
@@ -941,7 +1144,9 @@ function FrontDeskBoard({ user }: { user: User }) {
                 to="/content-review"
                 className="hidden min-h-[40px] items-center gap-1.5 rounded-full border border-white/15 px-3 text-[11px] font-semibold text-white/70 transition hover:border-white/30 hover:text-white sm:inline-flex"
               >
-                <Icon name="fact_check" size={16} aria-hidden="true" />
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  fact_check
+                </span>
                 <span>{t('dash.contentReview')}</span>
               </Link>
               <LanguageButton />
@@ -961,7 +1166,9 @@ function FrontDeskBoard({ user }: { user: User }) {
                   aria-label={t('dash.logout')}
                   className="ml-1 inline-flex min-h-[34px] items-center gap-1 rounded-full px-2 text-[10px] font-bold uppercase tracking-[0.1em] text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
                 >
-                  <Icon name="logout" size={15} aria-hidden="true" />
+                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                    logout
+                  </span>
                   <span className="hidden lg:inline">{t('dash.logout')}</span>
                 </button>
               </div>
@@ -984,7 +1191,9 @@ function FrontDeskBoard({ user }: { user: User }) {
                 onClick={refresh}
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-white/15 px-4 text-[12px] font-semibold text-white/70 transition hover:border-white/30 hover:text-white"
               >
-                <Icon name="refresh" size={17} aria-hidden="true" />
+                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
+                  refresh
+                </span>
                 <span>{t('dash.refresh')}</span>
               </button>
               {soundEnabled ? (
@@ -992,7 +1201,9 @@ function FrontDeskBoard({ user }: { user: User }) {
                   role="status"
                   className="inline-flex min-h-[28px] items-center gap-1 text-[10px] font-bold text-[#3DDC84]"
                 >
-                  <Icon name="volume_up" size={14} aria-hidden="true" />
+                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                    volume_up
+                  </span>
                   {t('dash.sound.on')}
                 </span>
               ) : (
@@ -1001,13 +1212,17 @@ function FrontDeskBoard({ user }: { user: User }) {
                   onClick={enableSound}
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#3DDC84]/30 px-3 text-[10px] font-bold text-[#3DDC84] transition hover:bg-[#3DDC84]/10"
                 >
-                  <Icon name="volume_off" size={15} aria-hidden="true" />
+                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                    volume_off
+                  </span>
                   {t('dash.sound.enable')}
                 </button>
               )}
               {queue.data?.generated_at ? (
                 <p className="text-[10px] text-white/60">
-                  {t('dash.updated', { time: formatClock(queue.data.generated_at, language) })}
+                  {t('dash.updated', {
+                    time: formatClock(queue.data.generated_at, language, hotelTimezone),
+                  })}
                 </p>
               ) : null}
             </div>
@@ -1018,7 +1233,12 @@ function FrontDeskBoard({ user }: { user: User }) {
               role="status"
               className="mt-5 flex items-start gap-3 rounded-2xl border border-[#3DDC84]/30 bg-[#3DDC84]/10 px-4 py-3"
             >
-              <Icon name="notifications" size={20} className="inline-flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden leading-none text-[#3DDC84]" aria-hidden="true" />
+              <span
+                className="material-symbols-outlined inline-flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden text-[20px] leading-none text-[#3DDC84]"
+                aria-hidden="true"
+              >
+                notifications
+              </span>
               <p className="min-w-0 flex-1 break-words text-[12px] leading-relaxed text-white/80">
                 {t('dash.newBooking.alert', {
                   count: newBookingCount,
@@ -1121,7 +1341,9 @@ function FrontDeskBoard({ user }: { user: User }) {
                   >
                     {t(`dash.stats.${stat.key}`)}
                   </p>
-                  <Icon name={stat.icon} size={18} className="text-gold" aria-hidden="true" />
+                  <span className="material-symbols-outlined text-[18px] text-gold" aria-hidden="true">
+                    {stat.icon}
+                  </span>
                 </div>
                 <p className="mt-2 font-serif text-4xl text-white">{stat.value}</p>
                 <p className={`mt-0.5 text-[10px] ${stat.accent ? 'text-gold/70' : 'text-white/60'}`}>
@@ -1147,13 +1369,37 @@ function FrontDeskBoard({ user }: { user: User }) {
                 disabled={actionMutation.isPending}
                 className="btn-gold btn-sm"
               >
-                <Icon name="undo" size={17} aria-hidden="true" />
+                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
+                  undo
+                </span>
                 <span>{t('dash.undo.button')}</span>
                 <span className="text-[11px] font-bold opacity-70">
                   {t('dash.undo.window', { seconds: undoSecondsLeft })}
                 </span>
               </button>
             </div>
+          ) : null}
+
+          {(queue.data?.room_allocation_alerts?.length ?? 0) > 0 ? (
+            <section
+              role="alert"
+              aria-label={t('dash.rooms.allocationAlerts')}
+              className="mt-5 space-y-2 rounded-2xl border border-red-300/25 bg-red-500/10 p-4 text-red-50"
+            >
+              <h2 className="text-sm font-bold">{t('dash.rooms.allocationAlerts')}</h2>
+              {queue.data?.room_allocation_alerts?.map((alert) => {
+                const roomType = ROOMS.find((room) => room.id === alert.room_type);
+                return (
+                  <p key={alert.id} className="text-[11px] leading-relaxed">
+                    {t('dash.rooms.noFreeAllocation', {
+                      roomType: roomType ? t(roomType.nameKey) : alert.room_type,
+                      checkin: alert.checkin,
+                      checkout: alert.checkout,
+                    })}
+                  </p>
+                );
+              })}
+            </section>
           ) : null}
 
           <div className="mt-6 grid gap-5 xl:grid-cols-[1.5fr_1fr]">
@@ -1175,7 +1421,9 @@ function FrontDeskBoard({ user }: { user: User }) {
                     disabled={escalateMutation.isPending || items.length === 0}
                     className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-white/15 px-3.5 text-[11px] font-semibold text-white/70 transition hover:border-gold/40 hover:text-gold disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <Icon name="campaign" size={16} aria-hidden="true" />
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      campaign
+                    </span>
                     <span>
                       {escalateMutation.isPending
                         ? t('dash.escalate.busy')
@@ -1205,7 +1453,9 @@ function FrontDeskBoard({ user }: { user: User }) {
                 </div>
               ) : items.length === 0 ? (
                 <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center">
-                  <Icon name="task_alt" size={32} className="text-gold" aria-hidden="true" />
+                  <span className="material-symbols-outlined text-[32px] text-gold" aria-hidden="true">
+                    task_alt
+                  </span>
                   <h3 className="mt-2 font-serif text-xl text-white">{t('dash.queue.emptyTitle')}</h3>
                   <p className="mx-auto mt-1 max-w-sm text-[12px] leading-relaxed text-white/60">
                     {t('dash.queue.emptyText')}
@@ -1253,7 +1503,9 @@ function FrontDeskBoard({ user }: { user: User }) {
                                 overdue ? 'bg-red-100 text-red-700' : 'bg-gold-soft text-gold-deep'
                               }`}
                             >
-                              <Icon name="timer" size={14} aria-hidden="true" />
+                              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                                timer
+                              </span>
                               {deadlineLabel}
                             </span>
                             {nearTarget ? (
@@ -1264,7 +1516,7 @@ function FrontDeskBoard({ user }: { user: User }) {
                           </div>
                           <span className="text-[11px] text-muted">
                             {t('dash.queue.received', {
-                              time: formatClock(item.created_at, language),
+                              time: formatClock(item.created_at, language, hotelTimezone),
                             })}
                           </span>
                         </div>
@@ -1311,7 +1563,9 @@ function FrontDeskBoard({ user }: { user: User }) {
                             aria-label={t('dash.queue.callLabel', { name: item.guest_name })}
                             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold text-forest transition hover:bg-forest-50"
                           >
-                            <Icon name="call" size={16} aria-hidden="true" />
+                            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                              call
+                            </span>
                             <span>{t('dash.call')}</span>
                           </a>
                         </div>
@@ -1339,7 +1593,9 @@ function FrontDeskBoard({ user }: { user: User }) {
                     aria-label={t('dash.refresh')}
                     className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-forest-50 text-forest transition hover:bg-forest/10"
                   >
-                    <Icon name="refresh" size={17} aria-hidden="true" />
+                    <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
+                      refresh
+                    </span>
                   </button>
                 </div>
 
@@ -1374,7 +1630,7 @@ function FrontDeskBoard({ user }: { user: User }) {
                           })}
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-muted">
-                          <span>{formatStamp(row.created_at, language)}</span>
+                          <span>{formatStamp(row.created_at, language, hotelTimezone)}</span>
                           {row.undone_at ? (
                             <span className="pill bg-sand text-muted">{t('dash.activity.undone')}</span>
                           ) : null}
@@ -1387,18 +1643,28 @@ function FrontDeskBoard({ user }: { user: User }) {
 
               <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
                 <p className="flex items-start gap-2 text-[11px] leading-relaxed text-white/60">
-                  <Icon name="verified_user" size={16} className="text-gold" aria-hidden="true" />
+                  <span className="material-symbols-outlined text-[16px] text-gold" aria-hidden="true">
+                    verified_user
+                  </span>
                   <span>{t('dash.login.note')}</span>
                 </p>
               </section>
             </aside>
           </div>
 
-          {user.capabilities.manage_bookings ? <RoomsPanel /> : null}
+          {user.capabilities.manage_bookings ? (
+            <RoomsPanel
+              hotelTimezone={hotelTimezone}
+              hotelTimezoneReady={Boolean(hotelSettings.data?.timezone)}
+            />
+          ) : null}
+          <PaymentsPanel user={user} />
           {user.capabilities.export_guest_data ? <ReportsPanel /> : null}
 
           <p className="mt-6 flex items-center justify-center gap-2 text-center text-[10px] text-white/55">
-            <Icon name="lock" size={14} aria-hidden="true" />
+            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+              lock
+            </span>
             <span>{t('dash.footer')}</span>
           </p>
         </div>

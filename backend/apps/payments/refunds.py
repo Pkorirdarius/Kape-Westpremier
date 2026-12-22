@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from apps.common.audit import record_audit
 from apps.common.context import get_current_user
+from apps.common.errors import PublicError
 from apps.common.utils import unique_reference
 
 from .models import Payment, PaymentEvent, Refund
@@ -26,8 +27,8 @@ from .sanitize import redact_payload
 from .transitions import record_payment_event, transition
 
 
-class RefundError(ValueError):
-    pass
+class RefundError(PublicError):
+    """A refund validation error with a curated, finance-facing message."""
 
 
 def _as_amount(value) -> Decimal:

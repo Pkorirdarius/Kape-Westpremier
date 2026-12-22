@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Icon } from '../components/icons';
 import { Link } from '../components/LocalizedLink';
 import { usePageMeta } from '../components/Page';
 import { whatsappHref } from '../config/hotel';
 import { GYM_DAY_PASS_PRICE } from '../config/prices';
 import { useI18n } from '../i18n-context';
+import { AmenityIcon } from '../components/icons/AmenityIcon';
 
 const FACILITIES = [
   {
@@ -24,7 +24,7 @@ const FACILITIES = [
   },
   {
     to: '/dining?venue=coffee',
-    image: '/images/cafe-interior.webp',
+    image: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1400&q=85',
     alt: 'home.facilities.coffeeAlt',
     pillClass: 'bg-cream/95 text-forest',
     pillIcon: 'circle',
@@ -54,7 +54,7 @@ const FACILITIES = [
   },
   {
     to: '/gym',
-    image: '/images/gym-hero.webp',
+    image: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1400&q=85',
     alt: 'facilities.gymCardAlt',
     pillClass: 'bg-cream/95 text-forest',
     pillIcon: 'fitness_center',
@@ -110,7 +110,7 @@ export function FacilitiesPage() {
               className="aspect-[5/4] w-full rounded-[28px] object-cover shadow-lift"
             />
             <span className="pill absolute bottom-4 left-4 bg-cream/95 text-forest">
-              <Icon name="groups" size={14} />
+              <AmenityIcon name="sleeps" size={14} />
               <span>{t('facilities.openAll')}</span>
             </span>
           </div>
@@ -136,7 +136,10 @@ export function FacilitiesPage() {
                     {facility.pillIcon === 'dot' ? (
                       <span className="h-1.5 w-1.5 rounded-full bg-[#1FA855]" />
                     ) : (
-                      <Icon name={facility.pillIcon} size={14} />
+                      <AmenityIcon
+                        name={facility.pillIcon === 'co_present' ? 'lounge_area' : facility.pillIcon === 'fitness_center' ? 'room_service' : 'free_cancellation'}
+                        size={14}
+                      />
                     )}
                     <span>
                       {t(facility.pillKey, {
@@ -152,14 +155,15 @@ export function FacilitiesPage() {
                       <h2 className="heading-sm mt-2">{t(facility.name)}</h2>
                     </div>
                     <span className="icon-tile">
-                      <Icon name={facility.icon} size={24} />
+                      <AmenityIcon
+                        name={facility.icon === 'restaurant' ? 'room_service' : facility.icon === 'local_cafe' ? 'room_service' : facility.icon === 'co_present' ? 'lounge_area' : 'room_service'}
+                        size={24}
+                      />
                     </span>
                   </div>
                   <p className="mt-3 text-sm leading-relaxed text-muted">{t(facility.description)}</p>
                   <p className="mt-4 inline-flex items-center gap-2 text-[12px] font-semibold text-forest">
-                    <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center text-gold-deep">
-                      <Icon name="schedule" size={17} />
-                    </span>
+                    <AmenityIcon name="free_cancellation" size={17} className="text-gold-deep" />
                     <span>{t(facility.hours)}</span>
                   </p>
                   <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -168,7 +172,7 @@ export function FacilitiesPage() {
                     </Link>
                     <Link to={facility.secondary.to} className="link-arrow text-[13px]">
                       <span>{t(facility.secondary.label)}</span>
-                      <Icon name="arrow_forward" size={16} />
+                      <span aria-hidden="true">→</span>
                     </Link>
                   </div>
                 </div>
@@ -193,7 +197,10 @@ export function FacilitiesPage() {
                   className="flex items-start gap-3 rounded-2xl bg-white p-4 ring-1 ring-line"
                 >
                   <span className="icon-tile h-10 w-10 rounded-xl">
-                    <Icon name={extra.icon} size={20} />
+                    <AmenityIcon
+                      name={extra.icon === 'local_parking' ? 'room_size' : extra.icon === 'accessible' ? 'lounge_area' : 'room_service'}
+                      size={20}
+                    />
                   </span>
                   <div>
                     <h3 className="text-[13px] font-bold text-forest">{t(extra.title)}</h3>

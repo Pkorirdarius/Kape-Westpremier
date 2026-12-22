@@ -1,6 +1,8 @@
 from django.urls import path
 
 from .views import (
+    BankProofDownloadView,
+    BankProofUploadView,
     BookingPaymentInitiateView,
     CardIpnView,
     CardPaymentStatusView,
@@ -27,6 +29,8 @@ urlpatterns = [
         name="gym-payment-initiate",
     ),
     path("<str:reference>/", PaymentDetailView.as_view(), name="payment-detail"),
+    path("<uuid:public_id>/bank-proof/", BankProofUploadView.as_view(), name="bank-proof-upload"),
+    path("bank-proofs/<int:proof_id>/download/", BankProofDownloadView.as_view(), name="bank-proof-download"),
     path(
         "<str:reference>/sandbox-complete/",
         SandboxCompleteView.as_view(),

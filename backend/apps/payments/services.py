@@ -139,16 +139,30 @@ def initiate_booking_payment(
             reason=f"{payment.get_provider_display()} payment initiated",
         )
 
+    if method == Payment.Provider.MPESA:
+        from apps.bookings.services.bookings import extend_hold_for_payment
+        from apps.common.models import HotelSetting
+
+        settings_obj = HotelSetting.load()
+        extend_hold_for_payment(booking, settings_obj.hold_ttl_minutes)
+
     if method == Payment.Provider.BANK_TRANSFER:
         from apps.bookings.services.bookings import extend_hold_for_bank_transfer
 
         extend_hold_for_bank_transfer(booking)
-        return _persist_result(
+        payment = _persist_result(
             payment,
             _provider_or_error(method).initiate(
                 payment=payment, phone=normalised_phone
             ),
         )
+        try:
+            from .bank_transfer import notify_bank_transfer_instructions
+
+            notify_bank_transfer_instructions(payment)
+        except Exception:
+            logger.exception("Bank transfer instruction notification failed for %s", payment.reference)
+        return payment
 
     try:
         result = _provider_or_error(method).initiate(
@@ -289,15 +303,22 @@ def complete_payment(
                 BookingStatus.PENDING_PAYMENT,
                 reason="Payment received",
             )
-        if booking.status == BookingStatus.PENDING_PAYMENT:
-            transition_booking(
-                booking,
-                BookingStatus.PENDING_CONFIRMATION,
-                reason="Payment received",
-            )
-            from apps.notifications.services import notify_new_paid_booking
+        if booking.status in (
+            BookingStatus.PENDING_PAYMENT,
+            BookingStatus.EXPIRED,
+        ):
+            from apps.bookings.services.bookings import secure_inventory_for_paid_booking
 
-            notify_new_paid_booking(booking)
+            if secure_inventory_for_paid_booking(booking):
+                transition_booking(
+                    booking,
+                    BookingStatus.PENDING_CONFIRMATION,
+                    reason="Payment received",
+                )
+            else:
+                reason = "Paid booking could not retain or replace inventory."
+                _mark_for_review(payment, reason, kind="inventory_unavailable")
+                _create_late_refund(payment, reason)
         elif booking.status not in (
             BookingStatus.PENDING_CONFIRMATION,
             BookingStatus.CONFIRMED,
@@ -366,6 +387,83 @@ def _mark_for_review(
     except Exception:  # notifications must never roll back a payment
         logger.exception("Payment review notification failed for %s", payment.reference)
     return payment
+
+
+FINAL_PAYMENT_STATUSES = (
+    Payment.Status.SUCCEEDED,
+    Payment.Status.FAILED,
+    Payment.Status.CANCELLED,
+    Payment.Status.EXPIRED,
+    Payment.Status.REFUNDED,
+    Payment.Status.PARTIALLY_REFUNDED,
+)
+
+
+def refresh_payment_status(payment: Payment) -> dict:
+    """Re-check one payment with its provider for front-desk staff.
+
+    Only the provider adapters' normal verification paths may settle a payment;
+    this helper never marks money as received on its own. Bank transfers stay a
+    manual desk confirmation against the bank statement.
+    """
+
+    before = payment.status
+    if before in FINAL_PAYMENT_STATUSES:
+        return {
+            "outcome": "final",
+            "changed": False,
+            "status": before,
+            "message": "This payment is already final.",
+        }
+    if payment.provider == Payment.Provider.BANK_TRANSFER:
+        return {
+            "outcome": "manual",
+            "changed": False,
+            "status": before,
+            "message": (
+                "Check the bank statement, then confirm the transfer from the "
+                "bank transfer queue."
+            ),
+        }
+    try:
+        if payment.provider == Payment.Provider.MPESA:
+            from .mpesa import query_stale_mpesa_payments
+
+            counts = query_stale_mpesa_payments(payment=payment)
+            outcome = "error" if counts["errors"] else "queried"
+            message = (
+                "M-Pesa could not be queried. Try again or confirm from the bank."
+                if counts["errors"]
+                else "M-Pesa status refreshed."
+            )
+        elif payment.provider == Payment.Provider.CARD:
+            from .card import verify_card_payment
+
+            result = verify_card_payment(payment, source="staff")
+            outcome = result.get("outcome", "pending")
+            message = result.get("reason") or "Card status refreshed."
+        else:
+            return {
+                "outcome": "unsupported",
+                "changed": False,
+                "status": before,
+                "message": "This payment method cannot be queried.",
+            }
+    except ProviderDisabled as exc:
+        return {
+            "outcome": "disabled",
+            "changed": False,
+            "status": before,
+            "message": str(exc),
+        }
+
+    payment.refresh_from_db()
+    return {
+        "outcome": outcome,
+        "changed": payment.status != before,
+        "status": payment.status,
+        "message": message,
+    }
 
 
 def _mpesa_amount_error(payment: Payment, raw_amount) -> str:

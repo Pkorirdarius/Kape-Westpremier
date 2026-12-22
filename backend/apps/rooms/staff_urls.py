@@ -21,4 +21,14 @@ urlpatterns = [
         RoomViewSet.as_view({"patch": "status"}),
         name="staff-room-status",
     ),
+    path(
+        "<int:pk>/check-out/",
+        RoomViewSet.as_view({"post": "check_out"}),
+        name="staff-room-check-out",
+    ),
+    path(
+        "<int:pk>/hold/",
+        RoomViewSet.as_view({"post": "hold"}),
+        name="staff-room-hold",
+    ),
 ] + router.urls

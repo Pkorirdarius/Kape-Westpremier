@@ -16,10 +16,7 @@ host or the same reverse proxy.
 
 ## 1. Prerequisites
 
-- Python **3.14** ? the same version is in `.python-version`, both CI setup
-  steps and the base images `ops/backend.Dockerfile` and
-  `ops/backend.production.Dockerfile`; no backend dependency pins a different
-  Python version.
+- Python **3.14** (pinned by `.python-version`, CI and `ops/backend.Dockerfile`).
 - Node.js 20+ and npm.
 - Postgres **16** (`docker-compose.postgres.yml` starts a local matching instance).
 - GitHub branch protection requiring the CI job named **Backend (Postgres)** for
@@ -52,7 +49,24 @@ CSRF_TRUSTED_ORIGINS=https://www.example.com,https://api.example.com
 # Set both to None when the frontend and API are on different sites.
 SESSION_COOKIE_SAMESITE=None
 CSRF_COOKIE_SAMESITE=None
+HOTEL_TIMEZONE=Africa/Nairobi
+ROOM_RELEASE_TIME=16:00
+ROOM_RELEASE_DAY_OFFSET=1
+ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY=true
+AUTO_RELEASE_WITHOUT_CHECKOUT=false
+CHECKIN_TIME=
+CHECKOUT_TIME=
 ```
+
+Room allocations are held through `ROOM_RELEASE_DAY_OFFSET` days after the
+scheduled checkout date and released at `ROOM_RELEASE_TIME` in
+`HOTEL_TIMEZONE`. The release worker runs every five minutes. With
+`ROOM_HOLD_BLOCKS_ONLINE_AVAILABILITY=true`, those held rooms are also removed
+from date-based online inventory. With `AUTO_RELEASE_WITHOUT_CHECKOUT=false`,
+an occupied room without a recorded checkout stays held and appears as a
+front-desk alert until staff verifies or frees it. Set check-in/out display
+times only after the hotel confirms them; blank values are omitted from guest
+booking pages.
 
 Production settings (`config/settings/prod.py`) enforce:
 
@@ -62,10 +76,9 @@ Production settings (`config/settings/prod.py`) enforce:
 - `PAYMENTS_SANDBOX=false`, `PAYMENT_SIMULATION_ALLOWED=false`,
   `MPESA_SIMULATE=false`;
 - a real `EMAIL_BACKEND` (console is rejected);
-- an IP allow-list when M-Pesa is enabled: `MPESA_ALLOWED_IPS` is mandatory
-  in production (M-Pesa callbacks are unsigned and Daraja cannot send custom
-  headers). `CARD_CALLBACK_SECRET` is required only when
-  `CARD_IPN_SIGNATURE_REQUIRED=true`;
+- `CARD_CALLBACK_SECRET` when `CARD_GATEWAY` is not `stub`;
+- `MPESA_CALLBACK_SECRET` and/or `MPESA_ALLOWED_IPS` (M-Pesa callbacks are
+  unsigned);
 - no browsable API renderer;
 - secure cookies, HSTS and HTTPS redirects.
 
@@ -85,21 +98,12 @@ MPESA_CONSUMER_KEY=...
 MPESA_CONSUMER_SECRET=...
 MPESA_SHORTCODE=...
 MPESA_PASSKEY=...
-MPESA_CALLBACK_URL=https://<api-domain>/api/v1/payments/webhooks/mpesa/
-# Mandatory: current Safaricom Daraja callback IPs, confirmed before go-live.
+MPESA_CALLBACK_URL=https://api.example.com/api/v1/payments/webhooks/mpesa/
+MPESA_CALLBACK_SECRET=<random shared secret>
 MPESA_ALLOWED_IPS=<Safaricom production IPs, comma separated>
-# Optional relay-only extra; Daraja cannot send X-Callback-Secret itself.
-MPESA_CALLBACK_SECRET=
-# Proxy chain: XFF is read only from these trusted peers, from the right side.
-TRUSTED_PROXY_IPS=<proxy IP or CIDR seen by Django as REMOTE_ADDR>
-NUM_PROXIES=<number of proxies that append X-Forwarded-For: 1 or 2>
 MPESA_QUERY_STALE_MINUTES=2
 MPESA_QUERY_MAX_ATTEMPTS=3
 ```
-
-Register the plain callback URL on the backend's own HTTPS domain. Never route
-provider callbacks through the Vercel frontend rewrite: the allow-list would
-see Vercel/edge source IPs and reject real callbacks with HTTP 403.
 
 `manage.py setup_schedules` registers the STK Query fallback every 2 minutes;
 after that many attempts a still-pending payment is left for staff review. If
@@ -115,48 +119,13 @@ MPESA_C2B_CONFIRMATION_URL=https://api.example.com/api/v1/payments/webhooks/mpes
 register with Safaricom; verify them in the Daraja portal before enabling C2B.
 Keep `MPESA_C2B_ENABLED=false` until those URLs are registered.
 
-#### Callback authentication and provider-side changes (A/B)
-
-Callback secrets are no longer accepted in query strings or path segments:
-proxies and gateway logs record URLs. The two designs are deliberately
-different:
-
-- **M-Pesa (unsigned callbacks):** Safaricom Daraja documents fixed callback
-  source IPs ("IP whitelisting") but no callback signature or custom headers.
-  Production therefore requires `MPESA_ALLOWED_IPS`. `X-Callback-Secret` is
-  only an extra control for a trusted relay that injects it. `TRUSTED_PROXY_IPS`
-  and `NUM_PROXIES` must describe the real proxy chain so the allow-list reads
-  the rightmost client IP from `X-Forwarded-For`. Register the plain
-  `MPESA_CALLBACK_URL` ? do not append `?secret=...`. Confirm the IP list
-  against Safaricom's official portal before go-live; a third-party mirror was
-  cross-checked as a secondary source only.
-- **Card IPN:** Pesapal's public v3 docs do not document signed IPNs and say
-  callback/IPN messages do not contain payment status. Keep
-  `CARD_IPN_SIGNATURE_REQUIRED=false` (the default): the IPN is an untrusted
-  trigger only, the endpoint uses the `webhook` throttle scope, unknown
-  tracking IDs are ignored without an outbound call, and settlement depends on
-  a server-side `GetTransactionStatus` re-query with amount, currency and
-  merchant reference checked. Enable HMAC only for a relay that really signs
-  the exact raw body.
-
-Re-register the plain URLs with each provider before go-live: the M-Pesa STK
-callback, any C2B validation/confirmation URLs, and the Pesapal IPN URL
-(`manage.py register_card_ipn` returns the new `CARD_IPN_ID`). Remove old
-secret-bearing registrations. The retired legacy path
-`/api/v1/payments/webhooks/card/` returns 410 and never settles a payment.
-
-Verify both callback paths with a low-value sandbox transaction before go-live;
-unexpected M-Pesa source IPs are rejected with HTTP 403. Staging must use its
-own sandbox allow-list values from `.env.staging.example`, not production IPs.
-
 If cards are enabled, set `CARD_GATEWAY` to the real provider (not `stub`) and
 provide `CARD_BASE_URL`, `CARD_CONSUMER_KEY`, `CARD_CONSUMER_SECRET`,
-`CARD_CALLBACK_URL`, `CARD_RETURN_URL`, `CARD_CANCEL_URL` and the registered
-`CARD_IPN_ID`. `CARD_CALLBACK_SECRET` is only populated when
-`CARD_IPN_SIGNATURE_REQUIRED=true`. The production guard refuses to start while
-cards are enabled with `CARD_GATEWAY=stub`.
+`CARD_CALLBACK_SECRET`, `CARD_CALLBACK_URL`, `CARD_RETURN_URL`,
+`CARD_CANCEL_URL` and the registered `CARD_IPN_ID`. The production guard refuses
+to start while cards are enabled with `CARD_GATEWAY=stub`.
 
-Register the plain signed IPN URL before enabling `PAYMENTS_CARD_ENABLED=true`:
+Register the exact signed IPN URL before enabling `PAYMENTS_CARD_ENABLED=true`:
 
 ```bash
 python manage.py register_card_ipn
@@ -257,14 +226,6 @@ npm run check
 npm run build
 ```
 
-`npm run build` first runs `scripts/check_api_url.mjs`. Production builds fail
-if `VITE_API_URL` is absent, points to localhost/127.0.0.1, or is not an
-absolute HTTPS URL. CI supplies a non-secret placeholder
-(`https://api.example.test/api/v1`) for its build-only jobs because all E2E API
-responses are mocked. The same check runs at runtime: if a stale bundle still
-contains a bad URL, every guest page shows a bilingual warning and staff login
-refuses to load.
-
 `npm run check` runs typecheck, lint, tests and the brand check. The
 `VITE_HOTEL_*` variables are read both by client code and by `vite.config.ts`,
 so the injected HTML, robots, sitemap and prerendered metadata all use the same
@@ -344,36 +305,12 @@ header:
   (`'unsafe-inline'` scripts/styles and `img-src https:`) because the built-in
   admin needs them.
 
-The static host also sends `Strict-Transport-Security` (one year,
-`includeSubDomains; preload`), `X-Content-Type-Options: nosniff`,
-`Referrer-Policy: strict-origin-when-cross-origin` and a restrictive
-`Permissions-Policy` (camera, microphone, geolocation, payment, USB, motion
-sensors and XR are disabled). The frontend has no submission endpoint of its
-own, so disabling those features cannot affect booking or payment flows.
-
 No `report-uri` or `report-to` collector is configured yet, so violations show
-in browser developer tools until a collector is chosen. Before switching CSP to
-enforcement, review these known gaps:
-
-1. **`connect-src` does not include the API origin.** A cross-origin
-   `VITE_API_URL` (the normal production setup) returns `https://api.<domain>`,
-   which is not in `connect-src 'self' https://plausible.io`. Every booking,
-   lookup and payment request will be reported until the live API origin is
-   added. This is the main blocker to enforcement.
-2. **Map iframe subresources.** `frame-src` allows `www.google.com` and
-   `maps.google.com`, but the embedded map also loads scripts and images from
-   `maps.gstatic.com` / `googleusercontent.com`. Those are governed by the
-   iframe's own policy, but check the console for any top-level requests.
-3. **Inline styles.** `style-src` deliberately allows `'unsafe-inline'` for
-   prerendered `style` attributes (image positions, icon slots). Do not remove
-   it without moving those styles into CSS.
-4. **No reporting endpoint.** Choose a collector before relying on violation
-   counts to sign off enforcement.
-
-Keep the CSP header report-only through staging and early production, then
-switch to enforcing in a separate release. Tests assert the report-only header
-and the absence of the enforcing header; CI evidence:
-[45782053634](https://github.com/Pkorirdarius/Kalya_Hotel_mangement_App/actions/runs/45782053634).
+in browser developer tools until a collector is chosen. Keep the headers
+report-only through staging and early production, review violations (especially
+admin pages and the map iframe), then switch to enforcing headers in a separate
+release. Tests assert the report-only headers and the absence of the enforcing
+header; CI evidence: [45782053634](https://github.com/Pkorirdarius/Kalya_Hotel_mangement_App/actions/runs/45782053634).
 
 ### Choosing `NUM_PROXIES`
 
@@ -507,6 +444,17 @@ retain them according to the hotel's policy, and perform one real restore drill
 against a scratch database before launch. Do not restore into a live database
 without a recorded payment replay window; see Rollback below.
 
+Set `BACKUP_HEARTBEAT_FILE` to a path shared with the web/worker containers and
+the backup runner. A successful `backup` command updates this marker only after
+`pg_dump` exits successfully. `check_operational_alerts` and its five-minute
+qcluster schedule emit redacted structured log events for: payments still
+pending after their booking hold expires (or an unlinked pending payment older
+than 15 minutes), at least five callback failures in five minutes, failed
+refunds or refunds pending over 24 hours, and a missing or 26-hour-old backup
+marker. Configure the hosting log monitor to page on these
+`operations_alert` events; a missing marker intentionally alerts until the
+backup runner and shared path are configured.
+
 ## 9. Monitoring, logs and retention
 
 - `SENTRY_DSN` is empty by default. Set it (optionally with `SENTRY_RELEASE` and
@@ -516,9 +464,20 @@ without a recorded payment replay window; see Rollback below.
   one JSON object per record with a request ID. Structured extras are redacted
   for sensitive keys (`password`, `token`, `phone`, `email`, `card`, …) and
   obvious email/number identifiers.
-- Monitor `GET /api/v1/health/` and the `qcluster` worker; alert on failed health
-  checks, 5xx spikes and a stopped worker. The staging stack exposes the health
-  endpoint through the proxy.
+- Monitor `GET /api/v1/health/` and the `qcluster` worker. The response includes
+  only `status`, `service`, `database`, `queue_worker` and a timestamp; it never
+  returns credentials or payment records. A qcluster heartbeat is written once
+  per minute and becomes unhealthy after three minutes without a worker task.
+  Alert on non-200 health checks, 5xx spikes, and `queue_worker: false`.
+- Use the `operations_alert` structured log events described above for
+  pending-payment, callback-failure, refund, and backup alerts. These events
+  contain counts and alert codes only, not payment references or guest data.
+- Use an uptime monitor with `GET /api/v1/health/` from outside the hosting
+  network (for example every 1–5 minutes); alert on two consecutive failures.
+  During rollout, verify the uptime monitor sees `queue_worker: true` after
+  `setup_schedules` has installed the heartbeat task and qcluster has processed
+  it. A web-only local `runserver` without qcluster is expected to report
+  degraded health.
 
 Retention is opt-in; no recurring job installs it and nothing is written by
 default:

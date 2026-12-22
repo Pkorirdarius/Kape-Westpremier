@@ -93,6 +93,38 @@ def _mask_phone(value: str) -> str:
     return f"{value[:4]}***{value[-2:]}"
 
 
+def payment_report_groups(rows: list[dict]) -> list[dict]:
+    """Totals per method and status, calculated server-side from report rows."""
+
+    grouped: dict[tuple[str, str], dict] = {}
+    for row in rows:
+        key = (row["provider"], row["status"])
+        bucket = grouped.setdefault(
+            key,
+            {
+                "provider": row["provider"],
+                "provider_display": row["provider_display"],
+                "status": row["status"],
+                "status_display": row["status_display"],
+                "count": 0,
+                "amount": 0,
+                "settled_amount": 0,
+                "currency": row["currency"],
+            },
+        )
+        bucket["count"] += 1
+        bucket["amount"] += row["amount"]
+        if row["status"] in (
+            Payment.Status.SUCCEEDED,
+            Payment.Status.PARTIALLY_REFUNDED,
+        ):
+            bucket["settled_amount"] += row["amount"]
+    return sorted(
+        grouped.values(),
+        key=lambda row: (row["provider_display"], row["status_display"]),
+    )
+
+
 def payment_report(
     start: date,
     end: date,

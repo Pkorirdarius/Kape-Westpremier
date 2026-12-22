@@ -14,7 +14,7 @@ from decimal import Decimal
 import pytest
 from django.db import connections
 
-from apps.bookings.models import Booking
+from apps.bookings.models import Booking, BookingStatus
 from apps.bookings.services.bookings import SoldOutError, create_booking
 from apps.common.utils import hotel_today
 from apps.rates.models import MealPlan, RatePlan
@@ -87,3 +87,43 @@ def test_only_one_of_many_concurrent_guests_gets_the_last_room():
     assert results.count("booked") == 1
     assert results.count("sold_out") == 7
     assert Booking.objects.filter(room_type=room_type).count() == 1
+
+
+@pytest.mark.skipif(
+    not _using_postgres(), reason="Exclusion constraints require Postgres"
+)
+def test_paid_overlap_constraint_rejects_same_room(
+    room_type, meal_plan, stay_dates
+):
+    from django.db import IntegrityError, transaction
+
+    room = room_type.rooms.order_by("number").first()
+    checkin, checkout = stay_dates
+    rate_plan = room_type.rate_plans.get(code="flexible")
+    common = {
+        "room_type": room_type,
+        "room": room,
+        "rate_plan": rate_plan,
+        "meal_plan": meal_plan,
+        "checkin": checkin,
+        "checkout": checkout,
+        "guests": 1,
+        "last_name": "Guest",
+        "email": "one@example.com",
+        "phone": "254712345678",
+        "status": BookingStatus.CONFIRMED,
+    }
+
+    Booking.objects.create(
+        reference="WP-TEST-OVER-1",
+        first_name="One",
+        **common,
+    )
+    with pytest.raises(IntegrityError):
+        with transaction.atomic():
+            Booking.objects.create(
+                reference="WP-TEST-OVER-2",
+                first_name="Two",
+                email="two@example.com",
+                **{key: value for key, value in common.items() if key != "email"},
+            )

@@ -257,6 +257,10 @@ def test_booking_confirm_marks_bank_transfer_paid_and_undo_reverses(
         provider=Payment.Provider.BANK_TRANSFER,
         status=Payment.Status.PENDING,
     )
+    # Bank confirmation undo is finance/admin-only.
+    finance_user = staff_user.__class__.objects.create_user(
+        username="finance", password="pass12345", role=UserRole.FINANCE, is_staff=True
+    )
     api.force_login(staff_user)
 
     response = api.post(
@@ -265,6 +269,8 @@ def test_booking_confirm_marks_bank_transfer_paid_and_undo_reverses(
             "entity_type": "booking",
             "entity_id": pending_booking.pk,
             "action": "confirm",
+            "bank_reference": "EQ-REF-001",
+            "amount": int(pending_booking.total),
         },
         format="json",
     )
@@ -281,11 +287,15 @@ def test_booking_confirm_marks_bank_transfer_paid_and_undo_reverses(
     assert pending_booking.status == BookingStatus.CONFIRMED
     assert pending_booking.confirmed_at is not None
     assert payment.status == Payment.Status.SUCCEEDED
+    assert payment.provider_reference == "EQ-REF-001"
     assert payment.paid_at is not None
     assert AuditLog.objects.filter(
         action="frontdesk.confirm.booking", entity_id=str(pending_booking.pk)
     ).exists()
+    assert AuditLog.objects.filter(action="payments.bank_transfer.confirmed").exists()
+    assert payment.events.filter(event_type="manual_confirmation", actor=staff_user).exists()
 
+    api.force_login(finance_user)
     undo = api.post(
         "/api/v1/staff/frontdesk/actions/",
         {
