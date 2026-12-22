@@ -32,6 +32,18 @@ describe('frontend deployment security headers', () => {
     );
   });
 
+  it('sends hardening headers on every route without enforcing CSP', () => {
+    const rule = config.headers?.find((entry) => entry.source === '/(.*)');
+    const value = (key: string) =>
+      rule?.headers.find((header) => header.key === key)?.value;
+
+    expect(value('Strict-Transport-Security')).toContain('max-age=31536000');
+    expect(value('Strict-Transport-Security')).toContain('includeSubDomains');
+    expect(value('X-Content-Type-Options')).toBe('nosniff');
+    expect(value('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+    expect(value('Permissions-Policy')).toContain('geolocation=()');
+  });
+
   it('serves the service worker and manifest from the site root', () => {
     const headerValue = (source: string, key: string) =>
       config.headers?.find((entry) => entry.source === source)?.headers.find(

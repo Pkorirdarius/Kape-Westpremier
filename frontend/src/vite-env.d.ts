@@ -17,10 +17,12 @@ interface ImportMetaEnv {
   readonly VITE_HOTEL_COUNTY?: string;
   readonly VITE_HOTEL_COUNTRY?: string;
   readonly VITE_HOTEL_MAP_QUERY?: string;
+  readonly VITE_HOTEL_LOCATION_CONFIRMED?: string;
   readonly VITE_HOTEL_PHONE_DISPLAY?: string;
   readonly VITE_HOTEL_PHONE_HREF?: string;
   readonly VITE_HOTEL_WHATSAPP_NUMBER?: string;
   readonly VITE_HOTEL_EMAIL?: string;
+  readonly VITE_HOTEL_CONTACT_CONFIRMED?: string;
   readonly VITE_HOTEL_RESTAURANT_NAME?: string;
   readonly VITE_HOTEL_CAFE_NAME?: string;
   readonly VITE_HOTEL_HALL_NAME?: string;
@@ -30,6 +32,7 @@ interface ImportMetaEnv {
   readonly VITE_HOTEL_INSTAGRAM_URL?: string;
   readonly VITE_HOTEL_X_URL?: string;
   readonly VITE_HOTEL_LINKEDIN_URL?: string;
+  readonly VITE_HOTEL_SOCIAL_CONFIRMED?: string;
 }
 
 interface ImportMeta {

@@ -16,6 +16,11 @@ describe('hotelFromEnv', () => {
       'x',
       'linkedin',
     ]);
+    expect(hotel.needsConfirmation).toEqual({
+      location: true,
+      contact: true,
+      social: true,
+    });
   });
 
   it('overrides public values from the environment', () => {
@@ -49,5 +54,32 @@ describe('hotelFromEnv', () => {
 
     expect(hotel.facilities.hallNames).toEqual(['Alpha Hall', 'Beta Hall']);
     expect(hotel.facilities.hallName).toBe('Alpha Hall');
+  });
+
+  it('clears only the confirmation flags explicitly signed off', () => {
+    const hotel = hotelFromEnv({
+      VITE_HOTEL_CONTACT_CONFIRMED: 'true',
+      VITE_HOTEL_LOCATION_CONFIRMED: 'YES',
+    });
+
+    expect(hotel.needsConfirmation).toEqual({
+      location: false,
+      contact: false,
+      social: true,
+    });
+  });
+
+  it('keeps flags set for empty or unrecognised confirmation values', () => {
+    const hotel = hotelFromEnv({
+      VITE_HOTEL_LOCATION_CONFIRMED: '',
+      VITE_HOTEL_CONTACT_CONFIRMED: 'maybe',
+      VITE_HOTEL_SOCIAL_CONFIRMED: 'false',
+    });
+
+    expect(hotel.needsConfirmation).toEqual({
+      location: true,
+      contact: true,
+      social: true,
+    });
   });
 });

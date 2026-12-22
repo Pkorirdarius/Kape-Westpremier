@@ -19,9 +19,12 @@ must stay true. It is not a substitute for a penetration test before launch.
 
 - Superusers bypass role checks. Keep the superuser count minimal and use named
   staff accounts; never share logins.
-- Sessions last 12 hours (one front desk shift). Cookies are `HttpOnly` and
-  `SameSite=Lax`. The CSRF cookie is intentionally readable by JavaScript so the
-  React client can send `X-CSRFToken`; it is not a session secret.
+- Sessions last 12 hours (one front desk shift). Session cookies are `HttpOnly`;
+  cookies default to `SameSite=Lax` for same-origin deployments. When the front
+  desk is on Vercel and the API on Render, both the session and CSRF cookies use
+  `SameSite=None` plus `Secure` so the browser sends them cross-site. The CSRF
+  cookie is intentionally readable by JavaScript so the React client can send
+  `X-CSRFToken`; it is not a session secret.
 - Staff endpoints require both an authenticated session and the role permission.
   The frontend hides actions the API would reject, but the API is the boundary.
 - Login is throttled (`login: 10/min`) and passwords are validated with Django's
@@ -68,14 +71,19 @@ stored.
 - `Payment.raw_request` / `raw_response` and `PaymentWebhookEvent.payload` are
   provider metadata for reconciliation and debugging. Before enabling a new card
   gateway, confirm its payloads contain no card data and add redaction if they do.
-- M-Pesa callbacks are unsigned. Production therefore requires
-  `MPESA_CALLBACK_SECRET` embedded in the callback URL and/or an
-  `MPESA_ALLOWED_IPS` allow-list. Both is preferred.
+- M-Pesa callbacks are unsigned and Daraja cannot send custom headers, so
+  production **requires** an `MPESA_ALLOWED_IPS` source-IP allow-list. The
+  `X-Callback-Secret` header remains available only as an extra control for a
+  trusted internal relay that injects it; it is not sent by Safaricom.
+- IP allow-listing is proxy-aware: `X-Forwarded-For` is honoured only when the
+  immediate peer is in `TRUSTED_PROXY_IPS`, and the client IP is taken from the
+  right side of the header, never the client-controlled leftmost value. An
+  untrusted source that spoofs a Safaricom IP gets HTTP 403.
 - Callbacks validate the event shape, `CheckoutRequestID`, `ResultCode`, receipt
   and the exact amount against the stored payment. A mismatch is rejected and
   logged, never used to confirm a booking.
 - Webhook events are deduplicated by `(provider, event_id)` so a replay cannot
-  confirm twice.
+  confirm twice, and the pending-payment state transition stays idempotent.
 - Booking confirmation is idempotent and protected by a row lock on Postgres.
   Tests cover the concurrent case when Postgres is available.
 - Money that arrives after a hold/booking is no longer payable is flagged
@@ -88,6 +96,63 @@ stored.
   to pending. Supervise this permission.
 - Refunds are recorded (`refunded_at`) but must follow the hotel's finance
   procedure at the provider. There is no automated refund API.
+
+### 3.1 Callback authentication designs and residual risks
+
+**M-Pesa (Daraja).** Official Daraja callback documentation describes
+asynchronous POSTs to `CallBackURL`/`ResultURL`/`ConfirmationURL` and an
+"IP whitelisting" section listing fixed Safaricom gateway source addresses; it
+does not document a callback HMAC or custom authentication headers. (Official
+portal: <https://developer.safaricom.co.ke/apis/GettingStarted>; a third-party
+mirror at <https://daraja.lumierelabs.xyz/docs/daraja#ip-whitelisting> was also
+cross-checked. The official portal is the launch source of truth.) The design
+is therefore:
+
+1. allow-list the source IP (mandatory in production, from
+   `MPESA_ALLOWED_IPS`, confirmed before go-live);
+2. resolve that IP safely through the configured trusted proxies;
+3. verify the payload against the stored pending payment (amount, reference,
+   checkout request ID, receipt) and deduplicate by webhook event ID;
+4. keep the STK Query reconciliation job (`setup_schedules`) as a second check
+   for stale payments.
+
+Residual risks: the allow-list can become stale if Safaricom changes its
+callback IPs (a new IP is rejected with 403 until the env value is updated);
+the proxy configuration must be exact, because an untrusted proxy allowed to
+supply XFF would defeat the check; and a secret header cannot be used directly
+with Daraja. No secret is ever accepted in a URL: old secret-bearing paths are
+404/403, and the retired legacy card webhook returns 410. A synchronous STK
+Query on every callback is possible but adds latency and provider coupling; it
+is deliberately kept as the asynchronous fallback and should only become a
+per-callback gate after sandbox-credentialed testing.
+
+**Pesapal card IPN.** Pesapal's public API 3.0 documentation does not describe
+a signed IPN webhook. Its `SubmitOrderRequest` guidance states: "The callback
+URL and the IPN calls will NOT have the status of the payment for security
+reasons. As such, you will be required to fetch the status of the payment using
+the GetTransactionStatus API once the callback page is loaded and when the IPN
+URL is triggered." Pesapal's RegisterIPNURL notes that IP whitelisting is not
+feasible. The design is therefore:
+
+1. treat the IPN purely as an untrusted trigger; HMAC verification is optional
+   and **off by default** (`CARD_IPN_SIGNATURE_REQUIRED=false`) because no
+   signature is documented;
+2. re-query `GetTransactionStatus` server-side before any settlement and check
+   amount, currency and merchant reference against the pending record;
+3. rate-limit the IPN endpoint with the `webhook` throttle scope and ignore
+   unknown tracking IDs cheaply, without an outbound API call.
+
+Residual risks: a forged IPN can still cause a status query (rate-limited), but
+cannot settle a payment because only the provider's status response can do
+that; the status endpoint is a dependency, so a failed query leaves the payment
+pending for the fallback job; and if a relay is later added that does sign the
+body, `CARD_IPN_SIGNATURE_REQUIRED` must be enabled deliberately after testing
+the exact signed bytes.
+
+Both callback paths are registered against the backend's own HTTPS domain ?
+never through the Vercel frontend rewrite, which would expose edge IPs instead
+of the provider IPs to the allow-list. `docs/LAUNCH-CHECKLIST.md` ?2.1 lists the
+provider-side re-registration and sandbox test steps.
 
 ## 4. Transport, headers and browser policy
 
@@ -218,7 +283,7 @@ targeted form spam run.
 | SMTP provider | email | guest name/email, booking details | TLS required. |
 | Plausible (optional) | page analytics | path, referrer; no cookies/PII | Off unless `VITE_ANALYTICS_DOMAIN` is set. |
 | Google Fonts / Material Symbols | typography/icons | IP, user agent | Consider self-hosting to reduce third-party calls. |
-| Unsplash | placeholder room/facility images | IP, user agent | Replace with hotel-owned images before launch. |
+| Unsplash | six self-hosted WebP placeholders | downloaded once at build time | Sources and licence in `frontend/public/images/LOCAL-IMAGE-SOURCES.md`; replace with hotel-owned photography before launch. |
 | Google Maps | map link/embed | location query | Confirm the pin with the hotel. |
 
 ## 8. Secrets and operations
@@ -229,6 +294,16 @@ targeted form spam run.
   departure or suspected exposure. Rotating `SECRET_KEY` invalidates sessions.
 - Keep dependencies patched: `pip list --outdated` and `npm outdated` on a
   schedule, then re-run tests.
+
+**Accepted dependency risk (npm moderates).** `npm audit` reports moderate
+advisories in `glob`/`minimatch` reached through `vite-plugin-pwa` ?
+`workbox-build`. This is accepted, with no `vite-plugin-pwa` downgrade: the
+chain is a build-time/dev dependency, no user-controlled glob input reaches it,
+and nothing from it ships in the browser bundle or the backend runtime.
+Revisit when `vite-plugin-pwa`/`workbox-build` publish a patched dependency
+chain, if either package becomes a runtime dependency, or if the advisory is
+raised to high/critical. The same accepted risk is recorded in the release PR
+description.
 - Back up Postgres and test restores. The database holds personal data.
 - Restrict Django admin by network or SSO where possible; it is not exposed to
   guests by design.

@@ -7,6 +7,7 @@ import {
   useStaffMe,
 } from '../lib/query/hooks';
 import { FrontDeskPwa } from '../pwa/FrontDeskPwa';
+import { Icon } from '../components/icons';
 
 function formatUpdated(iso: string, language: string): string {
   const date = new Date(iso);
@@ -44,9 +45,7 @@ export function ContentConfirmationPage() {
     return (
       <div className="min-h-screen bg-[#071a14] text-white">
         <div className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center px-4 text-center">
-          <span className="material-symbols-outlined text-4xl text-gold" aria-hidden="true">
-            lock
-          </span>
+          <Icon name="lock" size={20} className="text-4xl text-gold" aria-hidden="true" />
           <h1 className="mt-4 font-serif text-3xl">
             {t('contentReview.gate.title')}
           </h1>
@@ -70,9 +69,7 @@ export function ContentConfirmationPage() {
       <header className="border-b border-white/10 bg-forest-dark">
         <div className="mx-auto flex min-h-[68px] max-w-[1200px] items-center justify-between gap-4 px-4 lg:px-8">
           <Link to="/dashboard" className="inline-flex min-h-[44px] items-center gap-2 text-sm text-white/70 transition hover:text-white">
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              arrow_back
-            </span>
+            <Icon name="arrow_back" size={18} aria-hidden="true" />
             {t('contentReview.dashboard')}
           </Link>
           <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-gold">

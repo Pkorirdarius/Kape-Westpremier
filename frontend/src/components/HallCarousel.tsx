@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Icon } from './icons';
 import { CONFERENCE_HALLS, type ConferenceHallId } from '../config/hotel';
 import { useI18n } from '../i18n-context';
 
@@ -78,9 +79,7 @@ export function HallCarousel({ showQuote }: { showQuote: boolean }) {
             aria-label={t('conference.halls.previous')}
             className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-forest-dark/45 text-white backdrop-blur transition hover:bg-forest-dark/70"
           >
-            <span className="material-symbols-outlined" aria-hidden="true">
-              arrow_back
-            </span>
+            <Icon name="arrow_back" size={22} />
           </button>
           <button
             type="button"
@@ -88,9 +87,7 @@ export function HallCarousel({ showQuote }: { showQuote: boolean }) {
             aria-label={t('conference.halls.next')}
             className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-forest-dark/45 text-white backdrop-blur transition hover:bg-forest-dark/70"
           >
-            <span className="material-symbols-outlined" aria-hidden="true">
-              arrow_forward
-            </span>
+            <Icon name="arrow_forward" size={22} />
           </button>
         </div>
 

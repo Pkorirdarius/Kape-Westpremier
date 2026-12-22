@@ -20,6 +20,7 @@ import {
   splitFullName,
 } from '../lib/validation';
 import { addDaysISO, todayISO } from '../utils';
+import { Icon } from '../components/icons';
 
 type Mode = 'instant' | 'quote';
 type Availability = 'available' | 'limited' | 'full';
@@ -309,9 +310,7 @@ export function ConferencePage() {
           {LAYOUTS.map((item) => (
             <div key={item.key} className="card p-5">
               <span className="icon-tile">
-                <span className="material-symbols-outlined" aria-hidden="true">
-                  {item.icon}
-                </span>
+                <Icon name={item.icon} size={20} aria-hidden="true" />
               </span>
               <h3 className="mt-4 text-[15px] font-bold text-forest">{t(`layout.${item.key}`)}</h3>
               <p className="mt-1 text-[12px] font-semibold text-gold-deep">{t(`layout.${item.key}.cap`)}</p>
@@ -329,9 +328,7 @@ export function ConferencePage() {
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               {EQUIPMENT.map((key) => (
                 <div key={key} className="flex items-start gap-3">
-                  <span className="material-symbols-outlined text-[21px] text-gold-deep" aria-hidden="true">
-                    {EQUIPMENT_ICONS[key]}
-                  </span>
+                  <Icon name={EQUIPMENT_ICONS[key]} size={21} className="text-gold-deep" aria-hidden="true" />
                   <div>
                     <p className="text-[13px] font-bold text-forest">{t(`conference.equipment.${key}`)}</p>
                     <p className="mt-0.5 text-[11px] text-muted">{t(`conference.equipment.${key}Note`)}</p>
@@ -362,15 +359,11 @@ export function ConferencePage() {
               ))}
             </div>
             <p className="mt-4 flex items-start gap-2 text-[11px] leading-relaxed text-white/55">
-              <span className="material-symbols-outlined text-[15px] text-gold" aria-hidden="true">
-                info
-              </span>
+              <Icon name="info" size={15} className="text-gold" aria-hidden="true" />
               <span>{t('catering.note')}</span>
             </p>
             <p className="mt-2 flex items-start gap-2 text-[11px] leading-relaxed text-gold/80">
-              <span className="material-symbols-outlined text-[15px] text-gold" aria-hidden="true">
-                verified
-              </span>
+              <Icon name="verified" size={15} className="text-gold" aria-hidden="true" />
               <span>{t('common.pricesPending')}</span>
             </p>
           </div>
@@ -428,9 +421,7 @@ export function ConferencePage() {
                 })}
               </div>
               <p className="mt-4 flex items-start gap-2 text-[11px] leading-relaxed text-muted">
-                <span className="material-symbols-outlined text-[15px] text-gold-deep" aria-hidden="true">
-                  schedule
-                </span>
+                <Icon name="schedule" size={15} className="text-gold-deep" aria-hidden="true" />
                 <span>{t('conference.calendarNote')}</span>
               </p>
               {availabilityQuery.isError ? (
@@ -440,9 +431,7 @@ export function ConferencePage() {
 
             <div className="mt-5 rounded-3xl bg-gold-soft p-5">
               <p className="flex items-center gap-2 text-[12px] font-bold text-gold-deep">
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  call
-                </span>
+                <Icon name="call" size={18} aria-hidden="true" />
                 <span>{t('conference.help')}</span>
               </p>
             </div>
@@ -689,14 +678,10 @@ export function ConferencePage() {
                         ? t('common.sending')
                         : t(mode === 'quote' ? 'conference.quoteSubmit' : 'conference.instantSubmit')}
                     </span>
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                      arrow_forward
-                    </span>
+                    <Icon name="arrow_forward" size={18} aria-hidden="true" />
                   </button>
                   <p className="flex items-start gap-2 text-[11px] leading-relaxed text-muted">
-                    <span className="material-symbols-outlined text-[15px] text-forest" aria-hidden="true">
-                      verified
-                    </span>
+                    <Icon name="verified" size={15} className="text-forest" aria-hidden="true" />
                     <span>{t(mode === 'quote' ? 'conference.quoteNote' : 'conference.instantNote')}</span>
                   </p>
                 </form>
@@ -704,9 +689,7 @@ export function ConferencePage() {
             ) : (
               <div role="status">
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-forest-50 text-forest">
-                  <span className="material-symbols-outlined text-[30px]" aria-hidden="true">
-                    check_circle
-                  </span>
+                  <Icon name="check_circle" size={30} aria-hidden="true" />
                 </span>
                 <h2 className="heading-sm mt-4">{t('conference.successTitle')}</h2>
                 <p className="mt-2 text-sm leading-relaxed text-muted">{t('conference.successText')}</p>

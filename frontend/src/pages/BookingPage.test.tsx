@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../components/ToastProvider';
 import { I18nProvider } from '../i18n-context';
 import { createQueryClient } from '../lib/query/queryClient';
-import { BookingPage } from './BookingPage';
+import { BookingPage, escapeIcsText } from './BookingPage';
 
 function jsonResponse(status: number, body: unknown) {
   return {
@@ -490,5 +490,20 @@ describe('BookingPage', () => {
     expect(
       screen.queryByRole('button', { name: 'Choose another method' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('escapeIcsText', () => {
+  it('escapes backslashes first, then semicolons, commas and line breaks', () => {
+    const input = `Suite\\A; Wing B, Floor 3
+Front desk`;
+
+    expect(escapeIcsText(input)).toBe(
+      String.raw`Suite\\A\; Wing B\, Floor 3\nFront desk`,
+    );
+  });
+
+  it('normalises CRLF and CR line breaks', () => {
+    expect(escapeIcsText('A\r\nB\rC')).toBe(String.raw`A\nB\nC`);
   });
 });

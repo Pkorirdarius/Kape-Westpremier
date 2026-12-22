@@ -229,7 +229,7 @@ def test_ipn_signature_is_verified_over_the_exact_body(gateway_settings):
     )
 
 
-def test_ipn_registration_uses_the_secret_path_and_returns_the_id(
+def test_ipn_registration_uses_a_plain_url_and_returns_the_id(
     gateway_settings, monkeypatch
 ):
     captured = {}
@@ -245,9 +245,8 @@ def test_ipn_registration_uses_the_secret_path_and_returns_the_id(
 
     assert ipn_id == "ipn-999"
     assert captured["url"].endswith(IPN_REGISTER_PATH)
-    assert captured["json"]["url"].endswith(
-        "/signing-secret"
-    )  # secret path segment, not a credential in the query string
+    assert captured["json"]["url"] == "https://api.example.test/payments/webhooks/card/ipn"
+    assert "signing-secret" not in captured["json"]["url"]
     assert len(calls) == 2  # token + registration
 
 

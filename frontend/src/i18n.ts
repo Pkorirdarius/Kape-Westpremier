@@ -18,6 +18,10 @@ const entries: Record<string, Entry> = {
   'common.learnMore': { en: 'Learn more', sw: 'Jifunze zaidi' },
   'common.loading': { en: 'Loading…', sw: 'Inapakia…' },
   'common.contactUs': { en: 'Contact us', sw: 'Wasiliana nasi' },
+  'common.apiConfig': {
+    en: 'This site cannot reach the hotel API. Ask ICT to set VITE_API_URL to the HTTPS backend address before publishing.',
+    sw: 'Tovuti haiwezi kufikia API ya hoteli. Mwambie ICT aweke VITE_API_URL kwa anwani ya HTTPS ya seva kabla ya kuchapisha.',
+  },
   'common.from': { en: 'From', sw: 'Kuanzia' },
   'common.perNight': { en: 'per night', sw: 'kwa usiku' },
   'common.freeCancellation': { en: 'Free cancellation', sw: 'Kughairi bila malipo' },
@@ -211,30 +215,42 @@ const entries: Record<string, Entry> = {
   'room.superior.name': { en: 'Superior Room', sw: 'Chumba cha Superior' },
   'room.superior.tagline': { en: 'Extra comfort', sw: 'Faraja zaidi' },
   'room.superior.description': {
-    en: 'A king bed with an orthopedic mattress in a spacious room and bathroom. Strong WiFi, Smart TV, Safe Box, ironing box, room service and smart card doors. Best for couples and solo travellers wanting extra comfort.',
-    sw: 'Kitanda cha king chenye godoro la mifupa katika chumba na bafu kubwa. WiFi imara, TV janja, sanduku la usalama, sanduku la pasi, huduma ya chumbani na milango ya kadi janja. Bora kwa wanandoa na wasafiri peke yao wanaotaka faraja zaidi.',
+    en: 'A king bed with an orthopedic mattress in a spacious room and bathroom. Strong WiFi, Smart TV, Safe Box, ironing facilities, room service and smart card doors. Best for couples and solo travellers wanting extra comfort.',
+    sw: 'Kitanda cha king chenye godoro la mifupa katika chumba na bafu kubwa. WiFi imara, TV janja, sanduku la usalama, vifaa vya kupasia, huduma ya chumbani na milango ya kadi janja. Bora kwa wanandoa na wasafiri peke yao wanaotaka faraja zaidi.',
   },
   'room.superior.bed': { en: 'King Bed', sw: 'Kitanda cha King' },
   'room.superior.bestFor': {
     en: 'Best for couples and solo travellers wanting extra comfort',
     sw: 'Bora kwa wanandoa na wasafiri peke yao wanaotaka faraja zaidi',
   },
+  'rooms.superior.bedAlt': {
+    en: 'King bed with orthopedic mattress in the Superior Room',
+    sw: 'Kitanda cha King chenye godoro la mifupa katika Chumba cha Superior',
+  },
   'room.deluxe.name': { en: 'Deluxe Room', sw: 'Chumba cha Deluxe' },
   'room.deluxe.tagline': { en: 'Room to settle in', sw: 'Nafasi ya kukaa vizuri' },
   'room.deluxe.description': {
-    en: 'A queen bed with an orthopedic mattress, a spacious room and bathroom, fridge and balcony. Strong WiFi, Smart TV, Safe Box, ironing box, room service and smart card doors. Best for families, business travellers and long stays.',
-    sw: 'Kitanda cha queen chenye godoro la mifupa, chumba na bafu kubwa, friji na balkoni. WiFi imara, TV janja, sanduku la usalama, sanduku la pasi, huduma ya chumbani na milango ya kadi janja. Bora kwa familia, wasafiri wa biashara na kukaa kwa muda mrefu.',
+    en: 'A queen bed with an orthopedic mattress, a spacious room and bathroom, fridge and balcony. Strong WiFi, Smart TV, Safe Box, ironing facilities, room service and smart card doors. Best for families, business travellers and long stays.',
+    sw: 'Kitanda cha queen chenye godoro la mifupa, chumba na bafu kubwa, friji na balkoni. WiFi imara, TV janja, sanduku la usalama, vifaa vya kupasia, huduma ya chumbani na milango ya kadi janja. Bora kwa familia, wasafiri wa biashara na kukaa kwa muda mrefu.',
   },
   'room.deluxe.bed': { en: 'Queen Bed', sw: 'Kitanda cha Queen' },
   'room.deluxe.bestFor': {
     en: 'Best for families, business travellers and long stays',
     sw: 'Bora kwa familia, wasafiri wa biashara na kukaa kwa muda mrefu',
   },
+  'rooms.deluxe.bedAlt': {
+    en: 'Queen bed with orthopedic mattress in the Deluxe Room',
+    sw: 'Kitanda cha Queen chenye godoro la mifupa katika Chumba cha Deluxe',
+  },
+  'rooms.deluxe.balconyAlt': {
+    en: 'Deluxe Room balcony',
+    sw: 'Balkoni ya Chumba cha Deluxe',
+  },
   'room.twin.name': { en: 'Twin Room', sw: 'Chumba cha vitanda viwili' },
   'room.twin.tagline': { en: 'Made for sharing', sw: 'Kilichotengenezwa kwa kushiriki' },
   'room.twin.description': {
-    en: 'Single beds with orthopedic mattresses in a spacious room and bathroom, with a fridge. Strong WiFi, Smart TV, Safe Box, ironing box, room service and smart card doors. Best for friends, colleagues and family.',
-    sw: 'Vitanda vya mtu mmoja vyenye magodoro ya mifupa katika chumba na bafu kubwa, pamoja na friji. WiFi imara, TV janja, sanduku la usalama, sanduku la pasi, huduma ya chumbani na milango ya kadi janja. Bora kwa marafiki, wafanyakazi wenzako na familia.',
+    en: 'Single beds with orthopedic mattresses in a spacious room and bathroom, with a fridge. Strong WiFi, Smart TV, Safe Box, ironing facilities, room service and smart card doors. Best for friends, colleagues and family.',
+    sw: 'Vitanda vya mtu mmoja vyenye magodoro ya mifupa katika chumba na bafu kubwa, pamoja na friji. WiFi imara, TV janja, sanduku la usalama, vifaa vya kupasia, huduma ya chumbani na milango ya kadi janja. Bora kwa marafiki, wafanyakazi wenzako na familia.',
   },
   'room.twin.bed': { en: 'Single Beds', sw: 'Vitanda vya mtu mmoja' },
   'room.twin.bestFor': {
@@ -244,13 +260,17 @@ const entries: Record<string, Entry> = {
   'room.ensuite.name': { en: 'En-suite Room', sw: 'Chumba chenye bafu ya ndani' },
   'room.ensuite.tagline': { en: 'Private lounge', sw: 'Sebule ya faragha' },
   'room.ensuite.description': {
-    en: 'A king bed with an orthopedic mattress, a spacious room and bathroom, fridge, microwave, mini kitchenette, IP phone and a spacious lounge area with seating for four. Strong WiFi, Smart TV, Safe Box, ironing stand and iron box, room service and smart card doors. Best for VIP guests, families and special occasions.',
-    sw: 'Kitanda cha king chenye godoro la mifupa, chumba na bafu kubwa, friji, microwave, jikoni ndogo, simu ya IP na sebule kubwa yenye viti vinne. WiFi imara, TV janja, sanduku la usalama, stendi ya pasi na sanduku la pasi, huduma ya chumbani na milango ya kadi janja. Bora kwa wageni wa VIP, familia na hafla maalum.',
+    en: 'A king bed with an orthopedic mattress, a spacious room and bathroom, fridge, microwave, mini kitchenette, IP phone and a spacious lounge area with seating for four. Strong WiFi, Smart TV, Safe Box, ironing facilities, room service and smart card doors. Best for VIP guests, families and special occasions.',
+    sw: 'Kitanda cha king chenye godoro la mifupa, chumba na bafu kubwa, friji, microwave, jikoni ndogo, simu ya IP na sebule kubwa yenye viti vinne. WiFi imara, TV janja, sanduku la usalama, vifaa vya kupasia, huduma ya chumbani na milango ya kadi janja. Bora kwa wageni wa VIP, familia na hafla maalum.',
   },
   'room.ensuite.bed': { en: 'King Bed + Private Lounge', sw: 'Kitanda cha King + Sebule ya Faragha' },
   'room.ensuite.bestFor': {
     en: 'Best for VIP guests, families and special occasions',
     sw: 'Bora kwa wageni wa VIP, familia na hafla maalum',
+  },
+  'rooms.ensuite.bedAlt': {
+    en: 'King bed with orthopedic mattress in the En-suite Room',
+    sw: 'Kitanda cha King chenye godoro la mifupa katika Chumba chenye bafu ya ndani',
   },
   'room.popular': { en: 'Most popular', sw: 'Maarufu zaidi' },
   'room.spacious': { en: 'Spacious', sw: 'Wasaa' },

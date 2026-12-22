@@ -128,7 +128,9 @@ class PesapalProvider(BaseProvider):
             "POST",
             IPN_REGISTER_PATH,
             json={
-                "url": f"{url}/{settings.CARD_CALLBACK_SECRET}",
+                # Never put the signing secret in the registered URL: proxies
+                # and gateway logs record it. The IPN HMAC authenticates us.
+                "url": url,
                 "ipnNotificationType": 0,
             },
             headers=self._bearer(),

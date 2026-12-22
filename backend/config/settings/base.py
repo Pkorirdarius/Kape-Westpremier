@@ -17,7 +17,10 @@ env = environ.Env(
     SESSION_COOKIE_SECURE=(bool, True),
     CSRF_COOKIE_SECURE=(bool, True),
     CORS_ALLOWED_ORIGINS=(list, []),
+    CORS_ALLOWED_ORIGIN_REGEXES=(list, []),
     CSRF_TRUSTED_ORIGINS=(list, []),
+    SESSION_COOKIE_SAMESITE=(str, ""),
+    CSRF_COOKIE_SAMESITE=(str, ""),
     ALLOW_DEMO_USERS=(bool, False),
     FORM_MIN_SUBMIT_SECONDS=(int, 2),
     THROTTLE_BROWSE=(str, "1200/hour"),
@@ -239,8 +242,6 @@ LOGIN_URL = "/admin/login/"
 LOGIN_REDIRECT_URL = "/"
 
 SESSION_COOKIE_HTTPONLY = True
-SESSION_COOKIE_SAMESITE = "Lax"
-CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_HTTPONLY = False  # the React client reads it for the X-CSRFToken header
 SESSION_COOKIE_AGE = 60 * 60 * 12  # a front desk shift
 
@@ -311,9 +312,9 @@ REST_FRAMEWORK = {
         "webhook": env("THROTTLE_WEBHOOK"),
         "login": env("THROTTLE_LOGIN"),
     },
-    # Behind the production proxy, use the first forwarded client IP for
-    # throttling instead of the proxy's address. Keep this aligned with the
-    # number of trusted proxies in front of Django.
+    # Behind the production proxy, use the real client IP for throttling.
+    # Trust X-Forwarded-For only from configured trusted proxies and read the
+    # client IP from the right side (never leftmost). Keep NUM_PROXIES aligned.
     "NUM_PROXIES": env.int("NUM_PROXIES", default=0),
     "EXCEPTION_HANDLER": "apps.common.exceptions.api_exception_handler",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -321,6 +322,10 @@ REST_FRAMEWORK = {
     # DRF treats the same parameter as a renderer override and returns 404.
     "URL_FORMAT_OVERRIDE": None,
 }
+
+# Public API schema/docs are a development convenience. Production turns them
+# off by default (see prod.py) so the live API surface is not advertised.
+API_DOCS_ENABLED = env.bool("API_DOCS_ENABLED", default=True)
 
 SPECTACULAR_SETTINGS = {
     "TITLE": f"{HOTEL['NAME']} API",
@@ -330,23 +335,50 @@ SPECTACULAR_SETTINGS = {
     "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
     "COMPONENT_SPLIT_REQUEST": True,
     "SWAGGER_UI_SETTINGS": {"deepLinking": True, "persistAuthorization": True},
+    # Stable component names keep `check --deploy` free of schema warnings and
+    # stop the generated frontend types from changing on every regeneration.
+    "ENUM_NAME_OVERRIDES": {
+        "GuestLanguageEnum": "apps.facilities.models.GUEST_LANGUAGE_CHOICES",
+        "ApiLanguageEnum": (("en", "en"), ("sw", "sw")),
+        "BookingStatusEnum": "apps.bookings.models.BookingStatus",
+        "FacilityStatusEnum": "apps.facilities.models.TableBooking.Status",
+        "ContactStatusEnum": "apps.notifications.models.ContactMessage.Status",
+        "GymDayPassStatusEnum": "apps.facilities.models.GymDayPass.Status",
+        "GymEnquiryStatusEnum": "apps.facilities.models.GymMembershipEnquiry.Status",
+        "RoomStatusEnum": "apps.rooms.models.Room.Status",
+        "PaymentStatusEnum": "apps.payments.models.Payment.Status",
+        "PaymentProviderEnum": "apps.payments.models.Payment.Provider",
+    },
 }
 
 # ---------------------------------------------------------------------------
 # CORS / CSRF
 # ---------------------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
+CORS_ALLOWED_ORIGIN_REGEXES = env("CORS_ALLOWED_ORIGIN_REGEXES")
 CORS_ALLOW_CREDENTIALS = True
 CORS_EXPOSE_HEADERS = ["X-Request-ID"]
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
+
+# A frontend on another site (Vercel -> Render) needs SameSite=None on both the
+# session and CSRF cookies. Same-origin reverse proxies keep the safer Lax value.
+_default_cookie_samesite = (
+    "None" if (CORS_ALLOWED_ORIGINS or CORS_ALLOWED_ORIGIN_REGEXES) else "Lax"
+)
+SESSION_COOKIE_SAMESITE = env("SESSION_COOKIE_SAMESITE") or _default_cookie_samesite
+CSRF_COOKIE_SAMESITE = env("CSRF_COOKIE_SAMESITE") or _default_cookie_samesite
+SESSION_COOKIE_SECURE = env("SESSION_COOKIE_SECURE")
+CSRF_COOKIE_SECURE = env("CSRF_COOKIE_SECURE")
+if SESSION_COOKIE_SAMESITE == "None":
+    # Browsers reject SameSite=None cookies unless they are also Secure.
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 # ---------------------------------------------------------------------------
 # Security headers (production values come from env / prod.py)
 # ---------------------------------------------------------------------------
 SECURE_SSL_REDIRECT = env("SECURE_SSL_REDIRECT")
 SECURE_HSTS_SECONDS = env("SECURE_HSTS_SECONDS")
-SESSION_COOKIE_SECURE = env("SESSION_COOKIE_SECURE")
-CSRF_COOKIE_SECURE = env("CSRF_COOKIE_SECURE")
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
@@ -368,6 +400,12 @@ CSP_REPORT_ONLY_POLICY = (
 )
 X_FRAME_OPTIONS = "DENY"
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# Trusted reverse proxies for right-side client-IP resolution in callback auth.
+# Leave empty to fall back to NUM_PROXIES-only trust (less explicit, but keeps
+# existing deployments working until TRUSTED_PROXY_IPS is configured).
+TRUSTED_PROXY_IPS = tuple(
+    ip.strip() for ip in env("TRUSTED_PROXY_IPS", default="").split(",") if ip.strip()
+)
 
 # ---------------------------------------------------------------------------
 # Email
@@ -430,12 +468,19 @@ MPESA_CALLBACK_URL = env(
     "MPESA_CALLBACK_URL",
     default="http://localhost:8000/api/v1/payments/webhooks/mpesa/",
 )
+# Optional shared secret for a trusted internal relay that can inject
+# X-Callback-Secret after receiving a real Daraja callback. Daraja itself cannot
+# send custom headers; production source control is MPESA_ALLOWED_IPS.
 MPESA_CALLBACK_SECRET = env("MPESA_CALLBACK_SECRET", default="")
 MPESA_TRANSACTION_TYPE = env(
     "MPESA_TRANSACTION_TYPE", default="CustomerPayBillOnline"
 )
 MPESA_ACCOUNT_REFERENCE = env("MPESA_ACCOUNT_REFERENCE", default=_brand_token())
 MPESA_SIMULATE = env.bool("MPESA_SIMULATE", default=False)
+# Safaricom Daraja callback source IPs (comma-separated). Source: Safaricom
+# Daraja docs "IP whitelisting" (https://developer.safaricom.co.ke/apis/GettingStarted,
+# mirrored at https://daraja.lumierelabs.xyz/docs/daraja#ip-whitelisting).
+# Confirm the current list with Safaricom before go-live.
 MPESA_ALLOWED_IPS = env.list("MPESA_ALLOWED_IPS", default=[])
 
 CARD_GATEWAY = env("CARD_GATEWAY", default="stub")
@@ -443,8 +488,12 @@ CARD_BASE_URL = env("CARD_BASE_URL", default="")
 CARD_CONSUMER_KEY = env("CARD_CONSUMER_KEY", default="")
 CARD_CONSUMER_SECRET = env("CARD_CONSUMER_SECRET", default="")
 CARD_CALLBACK_SECRET = env("CARD_CALLBACK_SECRET", default="")
-# Hosted checkout: all gateway configuration is env-only. The IPN URL registered
-# with the gateway includes CARD_CALLBACK_SECRET as a path segment.
+# Pesapal v3 IPN docs do not document a signed IPN webhook; the IPN is treated
+# as a trigger and settlement depends on server-side GetTransactionStatus.
+# Keep HMAC verification off by default; enable only for a relay/provider that
+# actually signs the exact body with CARD_CALLBACK_SECRET.
+CARD_IPN_SIGNATURE_REQUIRED = env.bool("CARD_IPN_SIGNATURE_REQUIRED", default=False)
+# Hosted checkout: all gateway configuration is env-only.
 CARD_IPN_ID = env("CARD_IPN_ID", default="")
 CARD_CALLBACK_URL = env(
     "CARD_CALLBACK_URL",

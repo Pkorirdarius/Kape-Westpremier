@@ -976,9 +976,9 @@ paths:
       description: |-
         Retired unsigned callback path.
 
-        The hosted gateway now posts to the signed IPN endpoint. Keep this route so
-        old integrations receive a harmless acknowledgement while the abuse is
-        recorded; it can never settle a payment.
+        The hosted gateway now posts to /webhooks/card/ipn/. This old path must not
+        settle payments or accept provider callbacks; return 410 Gone so stale
+        registrations are surfaced during launch testing.
       tags:
       - v1
       security:
@@ -994,50 +994,16 @@ paths:
     post:
       operationId: v1_payments_webhooks_card_ipn_create
       description: |-
-        Signed hosted-checkout IPN.
+        Hosted-checkout IPN trigger.
 
-        Authentication is a secret path segment/header plus an HMAC over the exact
-        request body. Responses stay generic; details go to the append-only event
-        log. The body is only a trigger: settlement always re-queries the gateway.
-      parameters:
-      - in: query
-        name: X-Callback-Secret
-        schema:
-          type: string
-      - in: query
-        name: secret
-        schema:
-          type: string
-      tags:
-      - webhooks
-      security:
-      - {}
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WebhookAck'
-          description: ''
-  /api/v1/payments/webhooks/card/ipn/{secret}/:
-    post:
-      operationId: v1_payments_webhooks_card_ipn_secret_create
-      description: Same signed IPN handler, with a distinct schema operation id.
-      parameters:
-      - in: header
-        name: X-Callback-Secret
-        schema:
-          type: string
-      - in: path
-        name: secret
-        schema:
-          type: string
-        required: true
-      - in: query
-        name: secret
-        schema:
-          type: string
-        required: true
+        Pesapal's v3 docs do not document a signed IPN webhook; the IPN carries only
+        order identifiers and is treated as an untrusted trigger. Settlement always
+        re-queries Pesapal's GetTransactionStatus and only settles when amount,
+        currency and merchant reference match the stored payment.
+
+        Optional HMAC verification is available for a relay/provider that does sign
+        the exact body (``CARD_IPN_SIGNATURE_REQUIRED=true`` + ``CARD_CALLBACK_SECRET``).
+        Responses stay generic; details go to the append-only event log.
       tags:
       - webhooks
       security:
@@ -1053,10 +1019,13 @@ paths:
     post:
       operationId: v1_payments_webhooks_mpesa_create
       parameters:
-      - in: query
-        name: secret
+      - in: header
+        name: X-Callback-Secret
         schema:
           type: string
+        description: Optional shared secret for a trusted internal relay only. Safaricom
+          Daraja does not send this header; production auth relies on the configured
+          source-IP allow-list.
       tags:
       - webhooks
       security:
@@ -4454,6 +4423,14 @@ components:
       - new_status
       - previous_status
       - undone_at
+    ApiLanguageEnum:
+      enum:
+      - en
+      - sw
+      type: string
+      description: |-
+        * `en` - en
+        * `sw` - sw
     AvailabilityRow:
       type: object
       properties:
@@ -4794,7 +4771,7 @@ components:
           maxLength: 1000
         language:
           allOf:
-          - $ref: '#/components/schemas/LanguageF0bEnum'
+          - $ref: '#/components/schemas/ApiLanguageEnum'
           default: en
         consent_privacy:
           type: boolean
@@ -4826,7 +4803,7 @@ components:
           type: string
           maxLength: 20
         status:
-          $ref: '#/components/schemas/StatusF4cEnum'
+          $ref: '#/components/schemas/BookingStatusEnum'
         status_display:
           type: string
         room_type:
@@ -5000,6 +4977,24 @@ components:
       - tax_included
       - tax_total
       - total
+    BookingStatusEnum:
+      enum:
+      - held
+      - pending_payment
+      - pending_confirmation
+      - confirmed
+      - declined
+      - cancelled
+      - expired
+      type: string
+      description: |-
+        * `held` - Held
+        * `pending_payment` - Pending payment
+        * `pending_confirmation` - Pending confirmation
+        * `confirmed` - Confirmed
+        * `declined` - Declined
+        * `cancelled` - Cancelled
+        * `expired` - Expired
     BookingStatusEvent:
       type: object
       properties:
@@ -5243,11 +5238,11 @@ components:
           type: string
           maxLength: 32
         language:
-          $ref: '#/components/schemas/LanguageCb0Enum'
+          $ref: '#/components/schemas/GuestLanguageEnum'
         notes:
           type: string
         status:
-          $ref: '#/components/schemas/StatusC66Enum'
+          $ref: '#/components/schemas/FacilityStatusEnum'
         status_display:
           type: string
         created_at:
@@ -5327,7 +5322,7 @@ components:
           maxLength: 32
         language:
           allOf:
-          - $ref: '#/components/schemas/LanguageCb0Enum'
+          - $ref: '#/components/schemas/GuestLanguageEnum'
           default: en
         notes:
           type: string
@@ -5395,11 +5390,11 @@ components:
           type: string
           maxLength: 32
         language:
-          $ref: '#/components/schemas/LanguageCb0Enum'
+          $ref: '#/components/schemas/GuestLanguageEnum'
         notes:
           type: string
         status:
-          $ref: '#/components/schemas/StatusC66Enum'
+          $ref: '#/components/schemas/FacilityStatusEnum'
         status_display:
           type: string
         created_at:
@@ -5449,7 +5444,7 @@ components:
         message:
           type: string
         status:
-          $ref: '#/components/schemas/Status7d7Enum'
+          $ref: '#/components/schemas/ContactStatusEnum'
         created_at:
           type: string
           format: date-time
@@ -5496,7 +5491,7 @@ components:
           maxLength: 3000
         language:
           allOf:
-          - $ref: '#/components/schemas/LanguageF0bEnum'
+          - $ref: '#/components/schemas/ApiLanguageEnum'
           default: en
       required:
       - email
@@ -5534,7 +5529,7 @@ components:
           type: string
           maxLength: 2
         status:
-          $ref: '#/components/schemas/Status7d7Enum'
+          $ref: '#/components/schemas/ContactStatusEnum'
         status_display:
           type: string
           readOnly: true
@@ -5549,6 +5544,16 @@ components:
       - name
       - reference
       - status_display
+    ContactStatusEnum:
+      enum:
+      - new
+      - replied
+      - closed
+      type: string
+      description: |-
+        * `new` - New
+        * `replied` - Replied
+        * `closed` - Closed
     ContentConfirmationItem:
       type: object
       properties:
@@ -5703,6 +5708,18 @@ components:
           type: integer
       required:
       - escalated
+    FacilityStatusEnum:
+      enum:
+      - pending
+      - confirmed
+      - declined
+      - cancelled
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `confirmed` - Confirmed
+        * `declined` - Declined
+        * `cancelled` - Cancelled
     FormGuardCount:
       type: object
       properties:
@@ -5735,6 +5752,14 @@ components:
       - since
       - total
       - window_days
+    GuestLanguageEnum:
+      enum:
+      - en
+      - sw
+      type: string
+      description: |-
+        * `en` - English
+        * `sw` - Kiswahili
     GymAvailability:
       type: object
       properties:
@@ -5784,7 +5809,7 @@ components:
         payment_method_display:
           type: string
         status:
-          $ref: '#/components/schemas/Status7e1Enum'
+          $ref: '#/components/schemas/GymDayPassStatusEnum'
         status_display:
           type: string
         qr_token:
@@ -5896,7 +5921,7 @@ components:
         payment_method_display:
           type: string
         status:
-          $ref: '#/components/schemas/Status7e1Enum'
+          $ref: '#/components/schemas/GymDayPassStatusEnum'
         status_display:
           type: string
         qr_token:
@@ -5933,6 +5958,30 @@ components:
       - qr_url
       - reference
       - status_display
+    GymDayPassStatusEnum:
+      enum:
+      - pending_payment
+      - pending_confirmation
+      - confirmed
+      - cancelled
+      - expired
+      type: string
+      description: |-
+        * `pending_payment` - Pending payment
+        * `pending_confirmation` - Pending confirmation
+        * `confirmed` - Confirmed
+        * `cancelled` - Cancelled
+        * `expired` - Expired
+    GymEnquiryStatusEnum:
+      enum:
+      - new
+      - contacted
+      - closed
+      type: string
+      description: |-
+        * `new` - New
+        * `contacted` - Contacted
+        * `closed` - Closed
     GymMembershipEnquiry:
       type: object
       properties:
@@ -5955,7 +6004,7 @@ components:
         message:
           type: string
         status:
-          $ref: '#/components/schemas/GymMembershipEnquiryStatusEnum'
+          $ref: '#/components/schemas/GymEnquiryStatusEnum'
         status_display:
           type: string
           readOnly: true
@@ -5990,20 +6039,10 @@ components:
         message:
           type: string
         status:
-          $ref: '#/components/schemas/GymMembershipEnquiryStatusEnum'
+          $ref: '#/components/schemas/GymEnquiryStatusEnum'
       required:
       - full_name
       - phone
-    GymMembershipEnquiryStatusEnum:
-      enum:
-      - new
-      - contacted
-      - closed
-      type: string
-      description: |-
-        * `new` - New
-        * `contacted` - Contacted
-        * `closed` - Closed
     HallEnum:
       enum:
       - kopoch
@@ -6033,22 +6072,6 @@ components:
       - service
       - status
       - time
-    LanguageCb0Enum:
-      enum:
-      - en
-      - sw
-      type: string
-      description: |-
-        * `en` - English
-        * `sw` - Kiswahili
-    LanguageF0bEnum:
-      enum:
-      - en
-      - sw
-      type: string
-      description: |-
-        * `en` - en
-        * `sw` - sw
     LayoutEnum:
       enum:
       - classroom
@@ -6387,16 +6410,6 @@ components:
       - name_en
       - price
       - venue
-    MethodEnum:
-      enum:
-      - mpesa
-      - card
-      - bank_transfer
-      type: string
-      description: |-
-        * `mpesa` - M-Pesa
-        * `card` - Card
-        * `bank_transfer` - Bank transfer
     NewBookingAlert:
       type: object
       properties:
@@ -6480,7 +6493,7 @@ components:
           default: true
         language:
           allOf:
-          - $ref: '#/components/schemas/LanguageF0bEnum'
+          - $ref: '#/components/schemas/ApiLanguageEnum'
           default: en
         source:
           type: string
@@ -7304,11 +7317,11 @@ components:
           minLength: 1
           maxLength: 32
         language:
-          $ref: '#/components/schemas/LanguageCb0Enum'
+          $ref: '#/components/schemas/GuestLanguageEnum'
         notes:
           type: string
         status:
-          $ref: '#/components/schemas/StatusC66Enum'
+          $ref: '#/components/schemas/FacilityStatusEnum'
         status_display:
           type: string
           minLength: 1
@@ -7342,7 +7355,7 @@ components:
           minLength: 1
           maxLength: 2
         status:
-          $ref: '#/components/schemas/Status7d7Enum'
+          $ref: '#/components/schemas/ContactStatusEnum'
     PatchedGymDayPassStaffRequest:
       type: object
       properties:
@@ -7374,7 +7387,7 @@ components:
           type: string
           minLength: 1
         status:
-          $ref: '#/components/schemas/Status7e1Enum'
+          $ref: '#/components/schemas/GymDayPassStatusEnum'
         status_display:
           type: string
           minLength: 1
@@ -7414,7 +7427,7 @@ components:
         message:
           type: string
         status:
-          $ref: '#/components/schemas/GymMembershipEnquiryStatusEnum'
+          $ref: '#/components/schemas/GymEnquiryStatusEnum'
     PatchedLongStayDiscountRequest:
       type: object
       properties:
@@ -7682,7 +7695,7 @@ components:
       type: object
       properties:
         status:
-          $ref: '#/components/schemas/StatusE1bEnum'
+          $ref: '#/components/schemas/RoomStatusEnum'
     PatchedRoomTypeStaffRequest:
       type: object
       properties:
@@ -8033,14 +8046,14 @@ components:
           - type: string
             maxLength: 0
         language:
-          $ref: '#/components/schemas/LanguageCb0Enum'
+          $ref: '#/components/schemas/GuestLanguageEnum'
         occasion:
           type: string
           maxLength: 40
         notes:
           type: string
         status:
-          $ref: '#/components/schemas/StatusC66Enum'
+          $ref: '#/components/schemas/FacilityStatusEnum'
         status_display:
           type: string
           minLength: 1
@@ -8063,7 +8076,7 @@ components:
         purpose_display:
           type: string
         provider:
-          $ref: '#/components/schemas/ProviderEnum'
+          $ref: '#/components/schemas/PaymentProviderEnum'
         provider_display:
           type: string
         status:
@@ -8140,7 +8153,7 @@ components:
       type: object
       properties:
         method:
-          $ref: '#/components/schemas/MethodEnum'
+          $ref: '#/components/schemas/PaymentProviderEnum'
         phone:
           type: string
           maxLength: 32
@@ -8205,6 +8218,16 @@ components:
       - bank
       - methods
       - sandbox
+    PaymentProviderEnum:
+      enum:
+      - mpesa
+      - card
+      - bank_transfer
+      type: string
+      description: |-
+        * `mpesa` - M-Pesa
+        * `card` - Card
+        * `bank_transfer` - Bank transfer
     PaymentRefreshResponse:
       type: object
       properties:
@@ -8571,16 +8594,6 @@ components:
       - slug
       - title_en
       - updated_at
-    ProviderEnum:
-      enum:
-      - mpesa
-      - card
-      - bank_transfer
-      type: string
-      description: |-
-        * `mpesa` - M-Pesa
-        * `card` - Card
-        * `bank_transfer` - Bank transfer
     PublicHotelSetting:
       type: object
       properties:
@@ -9451,7 +9464,7 @@ components:
           type: string
           readOnly: true
         status:
-          $ref: '#/components/schemas/StatusE1bEnum'
+          $ref: '#/components/schemas/RoomStatusEnum'
         booking_reference:
           type: string
           readOnly: true
@@ -9486,6 +9499,14 @@ components:
       - room_type
       - room_type_name
       - updated_at
+    RoomStatusEnum:
+      enum:
+      - free
+      - occupied
+      type: string
+      description: |-
+        * `free` - Free
+        * `occupied` - Occupied
     RoomTypeDetail:
       type: object
       properties:
@@ -9917,7 +9938,7 @@ components:
           type: string
           maxLength: 20
         status:
-          $ref: '#/components/schemas/StatusF4cEnum'
+          $ref: '#/components/schemas/BookingStatusEnum'
         status_display:
           type: string
         room_type:
@@ -10291,68 +10312,6 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
-    Status7d7Enum:
-      enum:
-      - new
-      - replied
-      - closed
-      type: string
-      description: |-
-        * `new` - New
-        * `replied` - Replied
-        * `closed` - Closed
-    Status7e1Enum:
-      enum:
-      - pending_payment
-      - pending_confirmation
-      - confirmed
-      - cancelled
-      - expired
-      type: string
-      description: |-
-        * `pending_payment` - Pending payment
-        * `pending_confirmation` - Pending confirmation
-        * `confirmed` - Confirmed
-        * `cancelled` - Cancelled
-        * `expired` - Expired
-    StatusC66Enum:
-      enum:
-      - pending
-      - confirmed
-      - declined
-      - cancelled
-      type: string
-      description: |-
-        * `pending` - Pending
-        * `confirmed` - Confirmed
-        * `declined` - Declined
-        * `cancelled` - Cancelled
-    StatusE1bEnum:
-      enum:
-      - free
-      - occupied
-      type: string
-      description: |-
-        * `free` - Free
-        * `occupied` - Occupied
-    StatusF4cEnum:
-      enum:
-      - held
-      - pending_payment
-      - pending_confirmation
-      - confirmed
-      - declined
-      - cancelled
-      - expired
-      type: string
-      description: |-
-        * `held` - Held
-        * `pending_payment` - Pending payment
-        * `pending_confirmation` - Pending confirmation
-        * `confirmed` - Confirmed
-        * `declined` - Declined
-        * `cancelled` - Cancelled
-        * `expired` - Expired
     TableBooking:
       type: object
       properties:
@@ -10393,14 +10352,14 @@ components:
           - type: string
             maxLength: 0
         language:
-          $ref: '#/components/schemas/LanguageCb0Enum'
+          $ref: '#/components/schemas/GuestLanguageEnum'
         occasion:
           type: string
           maxLength: 40
         notes:
           type: string
         status:
-          $ref: '#/components/schemas/StatusC66Enum'
+          $ref: '#/components/schemas/FacilityStatusEnum'
         status_display:
           type: string
         created_at:
@@ -10470,7 +10429,7 @@ components:
             maxLength: 0
         language:
           allOf:
-          - $ref: '#/components/schemas/LanguageCb0Enum'
+          - $ref: '#/components/schemas/GuestLanguageEnum'
           default: en
         occasion:
           type: string
@@ -10532,14 +10491,14 @@ components:
           - type: string
             maxLength: 0
         language:
-          $ref: '#/components/schemas/LanguageCb0Enum'
+          $ref: '#/components/schemas/GuestLanguageEnum'
         occasion:
           type: string
           maxLength: 40
         notes:
           type: string
         status:
-          $ref: '#/components/schemas/StatusC66Enum'
+          $ref: '#/components/schemas/FacilityStatusEnum'
         status_display:
           type: string
         created_at:

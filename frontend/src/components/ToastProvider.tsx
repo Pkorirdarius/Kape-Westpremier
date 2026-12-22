@@ -1,3 +1,4 @@
+import { Icon } from './icons';
 import {
   createContext,
   useCallback,
@@ -63,9 +64,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             role="status"
             className={`pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-2xl border bg-white px-4 py-3 text-sm font-medium shadow-lift ${TONE_CLASSES[toast.tone]}`}
           >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-              {TONE_ICON[toast.tone]}
-            </span>
+            <Icon name={TONE_ICON[toast.tone]} size={20} />
             <span className="pt-0.5">{toast.message}</span>
           </div>
         ))}

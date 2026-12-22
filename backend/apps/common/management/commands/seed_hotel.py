@@ -38,6 +38,10 @@ COMMON_AMENITIES = [
     amenity("door_front", "Smart Card Doors", "Milango ya kadi janja"),
 ]
 
+# Asset URLs are deliberately same-origin. In production they resolve under
+# the hotel's public domain, preserving the absolute production URLs used on
+# the release branch while keeping seed data portable across staging and any
+# future custom domain.
 ROOMS = [
     {
         "slug": "superior",

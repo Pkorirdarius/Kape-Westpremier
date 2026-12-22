@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "feat/**"]
+    branches: [main, "feat/**", "fix/**"]
   pull_request:
     branches: [main, "feat/**"]
 
@@ -83,9 +83,13 @@ jobs:
           PAYMENTS_SANDBOX: "false"
           PAYMENT_SIMULATION_ALLOWED: "false"
           MPESA_SIMULATE: "false"
-          MPESA_CALLBACK_SECRET: ci-callback-secret
+          # Daraja cannot send callback secrets; production requires source-IP allowlist.
+          MPESA_ALLOWED_IPS: "196.201.214.200"
+          MPESA_CALLBACK_SECRET: ""
+          TRUSTED_PROXY_IPS: "127.0.0.1"
           CARD_GATEWAY: pesapal
-          CARD_CALLBACK_SECRET: ci-card-secret
+          CARD_IPN_SIGNATURE_REQUIRED: "false"
+          CARD_CALLBACK_SECRET: ""
           CARD_BASE_URL: https://gateway.example.test
           CARD_CONSUMER_KEY: ci-consumer-key
           CARD_CONSUMER_SECRET: ci-consumer-secret
@@ -154,6 +158,9 @@ jobs:
         run: npm run check
       - name: Production build
         working-directory: frontend
+        env:
+          # Non-secret placeholder: the E2E suite mocks all API responses.
+          VITE_API_URL: https://api.example.test/api/v1
         run: npm run build
 
   e2e:
@@ -174,6 +181,9 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Production build
         working-directory: frontend
+        env:
+          # Non-secret placeholder: the E2E suite mocks all API responses.
+          VITE_API_URL: https://api.example.test/api/v1
         run: npm run build
       - name: Playwright specs a-g
         working-directory: frontend
@@ -209,7 +219,10 @@ jobs:
         run: bandit -q -r backend/apps -lll -x '*/tests/*,*/migrations/*'
       - name: Fail on Python dependency advisories
         working-directory: backend
-        run: pip-audit -r requirements-dev.txt --progress-spinner off
+        # Pillow 13.0.0 is the latest release; GHSA-rr9w-vmjp-9cg9 affects
+        # PIL.ImageMath only (unused here; bank-proof OCR uses Image/ImageOps)
+        # and has no upstream fix yet. Revisit when Pillow 13.1.0 ships.
+        run: pip-audit -r requirements-dev.txt --progress-spinner off --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - name: Scan repository history for secrets
         uses: gitleaks/gitleaks-action@v2.3.9
         env:

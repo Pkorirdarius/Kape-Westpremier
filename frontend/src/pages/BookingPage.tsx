@@ -4,6 +4,7 @@ import { Link } from '../components/LocalizedLink';
 import { HoneypotField } from '../components/HoneypotField';
 import { usePageMeta } from '../components/Page';
 import { useToast } from '../components/ToastProvider';
+import { Icon } from '../components/icons';
 import { AmenityIcon } from '../components/icons/AmenityIcon';
 import { HOTEL, addressText, whatsappHref } from '../config/hotel';
 import { SHOW_TAX_INCLUDED_LABEL } from '../config/prices';
@@ -190,15 +191,16 @@ function errorClass(hasError: boolean): string {
 }
 
 /**
- * RFC 5545 text escaping. Line breaks are flattened so a booking reference or
- * venue address cannot inject extra calendar properties.
+ * RFC 5545 text escaping. Escape backslashes first, then the delimiters and
+ * line breaks, so a booking reference or venue address cannot inject extra
+ * calendar properties.
  */
-function escapeIcsText(value: string): string {
+export function escapeIcsText(value: string): string {
   return value
     .replace(/\\/g, '\\\\')
-    .replace(/\r\n|\r|\n/g, '\\n')
     .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,');
+    .replace(/,/g, '\\,')
+    .replace(/\r\n|\r|\n/g, '\\n');
 }
 
 function FieldError({ message }: { message?: string }) {
@@ -884,15 +886,11 @@ export function BookingPage() {
             </div>
             <div className="flex flex-wrap gap-2">
               <span className="pill bg-white text-forest ring-1 ring-line">
-                <span className="material-symbols-outlined text-[14px] text-gold-deep" aria-hidden="true">
-                  verified
-                </span>
+                <Icon name="verified" size={14} className="text-gold-deep" />
                 <span>{t('booking.bestRate')}</span>
               </span>
               <span className="pill bg-white text-forest ring-1 ring-line">
-                <span className="material-symbols-outlined text-[14px] text-gold-deep" aria-hidden="true">
-                  event_available
-                </span>
+                <Icon name="event_available" size={14} className="text-gold-deep" />
                 <span>{t('booking.cancellationTerms')}</span>
               </span>
             </div>
@@ -926,9 +924,7 @@ export function BookingPage() {
                         }`}
                       >
                         {complete ? (
-                          <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
-                            check
-                          </span>
+                          <Icon name="check" size={19} />
                         ) : (
                           <span>{indicatorStep}</span>
                         )}
@@ -1054,9 +1050,7 @@ export function BookingPage() {
 
                   {cancellationNotice ? (
                     <div className="mt-5 flex items-start gap-3 rounded-2xl bg-forest-50 p-4">
-                      <span className="material-symbols-outlined text-[20px] text-forest" aria-hidden="true">
-                        event_available
-                      </span>
+                      <Icon name="event_available" size={20} className="text-forest" />
                       <div>
                         <p className="text-[13px] font-bold text-forest">{t('common.freeCancellation')}</p>
                         <p className="mt-1 text-[12px] leading-relaxed text-muted">
@@ -1080,9 +1074,7 @@ export function BookingPage() {
                       }}
                     >
                       <span>{t('booking.step1.continue')}</span>
-                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        arrow_forward
-                      </span>
+                      <Icon name="arrow_forward" size={18} />
                     </button>
                   </div>
                 </section>
@@ -1205,9 +1197,7 @@ export function BookingPage() {
 
                   <div className="mt-7 flex items-center justify-between gap-3">
                     <button type="button" className="btn-ghost btn-sm" onClick={() => goToStep(1)}>
-                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        arrow_back
-                      </span>
+                      <Icon name="arrow_back" size={18} />
                       <span>{t('common.back')}</span>
                     </button>
                     <button
@@ -1219,9 +1209,7 @@ export function BookingPage() {
                       <span>
                         {quoteMutation.isPending ? t('common.sending') : t('booking.step2.continue')}
                       </span>
-                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        arrow_forward
-                      </span>
+                      <Icon name="arrow_forward" size={18} />
                     </button>
                   </div>
                 </section>
@@ -1359,9 +1347,7 @@ export function BookingPage() {
 
                   <div className="mt-7 flex items-center justify-between gap-3">
                     <button type="button" className="btn-ghost btn-sm" onClick={() => goToStep(2)}>
-                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        arrow_back
-                      </span>
+                      <Icon name="arrow_back" size={18} />
                       <span>{t('common.back')}</span>
                     </button>
                     <button
@@ -1373,9 +1359,7 @@ export function BookingPage() {
                       <span>
                         {quoteMutation.isPending ? t('common.sending') : t('booking.step3.continue')}
                       </span>
-                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        arrow_forward
-                      </span>
+                      <Icon name="arrow_forward" size={18} />
                     </button>
                   </div>
                 </section>
@@ -1418,12 +1402,7 @@ export function BookingPage() {
                                 }}
                               />
                               <div className="rounded-2xl border border-line p-4 transition peer-checked:border-forest peer-checked:bg-forest-50 peer-checked:ring-1 peer-checked:ring-forest/25">
-                                <span
-                                  className={`material-symbols-outlined text-[24px] ${method.iconClass}`}
-                                  aria-hidden="true"
-                                >
-                                  {method.icon}
-                                </span>
+                                <Icon name={method.icon} size={24} className="${method.iconClass}" />
                                 <p className="mt-2 text-[13px] font-bold text-forest">
                                   {t(method.label)}
                                 </p>
@@ -1464,9 +1443,7 @@ export function BookingPage() {
                           <FieldError message={errors.mpesaPhone} />
                         </div>
                         <p className="mt-3 inline-flex items-start gap-2 rounded-xl bg-gold-pale px-3 py-2 text-[11px] leading-relaxed text-gold-deep">
-                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                            info
-                          </span>
+                          <Icon name="info" size={15} />
                           <span>{t('payment.mpesaHint')}</span>
                         </p>
                       </div>
@@ -1481,9 +1458,7 @@ export function BookingPage() {
                           {t('payment.cardText')}
                         </p>
                         <p className="mt-3 inline-flex items-start gap-2 rounded-xl bg-gold-pale px-3 py-2 text-[11px] leading-relaxed text-gold-deep">
-                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                            lock
-                          </span>
+                          <Icon name="lock" size={15} />
                           <span>{t('payment.cardSecureNote')}</span>
                         </p>
                       </div>
@@ -1541,9 +1516,7 @@ export function BookingPage() {
                       role="alert"
                       className="mt-5 flex items-start gap-2 rounded-xl bg-red-50 px-4 py-3 text-[12px] font-medium text-red-700"
                     >
-                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        error
-                      </span>
+                      <Icon name="error" size={18} />
                       <span>{flowError}</span>
                     </div>
                   ) : null}
@@ -1559,23 +1532,17 @@ export function BookingPage() {
                               ? `${t('payment.payNow')} · ${money(total)}`
                               : t('payment.payNow')}
                       </span>
-                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        lock
-                      </span>
+                      <Icon name="lock" size={18} />
                     </button>
                     <p className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted">
-                      <span className="material-symbols-outlined text-[15px] text-forest" aria-hidden="true">
-                        verified_user
-                      </span>
+                      <Icon name="verified_user" size={15} className="text-forest" />
                       <span>{t('payment.secure')}</span>
                     </p>
                   </div>
 
                   <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-5">
                     <button type="button" className="btn-ghost btn-sm" onClick={() => goToStep(3)}>
-                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        arrow_back
-                      </span>
+                      <Icon name="arrow_back" size={18} />
                       <span>{t('common.back')}</span>
                     </button>
                     <Link
@@ -1594,9 +1561,7 @@ export function BookingPage() {
                     <span
                       className={`flex h-14 w-14 items-center justify-center rounded-full ${step5IconClass}`}
                     >
-                      <span className="material-symbols-outlined text-[30px]" aria-hidden="true">
-                        {step5Icon}
-                      </span>
+                      <Icon name={step5Icon} size={30} />
                     </span>
                     <div>
                       <h2 id="booking-step-5" className="heading-sm">
@@ -1632,9 +1597,7 @@ export function BookingPage() {
                         to={`/booking/manage?reference=${encodeURIComponent(reference)}`}
                         className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-semibold text-forest transition hover:text-gold-deep"
                       >
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                          edit_calendar
-                        </span>
+                        <Icon name="edit_calendar" size={16} />
                         <span>{t('confirmation.manage')}</span>
                       </Link>
                     ) : null}
@@ -1645,9 +1608,7 @@ export function BookingPage() {
                       role="alert"
                       className="mt-5 flex items-start gap-2 rounded-xl bg-red-50 px-4 py-3 text-[12px] font-medium text-red-700"
                     >
-                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        error
-                      </span>
+                      <Icon name="error" size={18} />
                       <span>{flowError}</span>
                     </div>
                   ) : null}
@@ -1678,9 +1639,7 @@ export function BookingPage() {
                       ) : null}
                       {holdExpiresAt && !holdExpired ? (
                         <p className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-muted">
-                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                            timer
-                          </span>
+                          <Icon name="timer" size={16} />
                           <span>{t('payment.timeLeft')}</span>
                           <span
                             className="font-mono text-[13px] font-bold tabular-nums text-forest"
@@ -1796,9 +1755,7 @@ export function BookingPage() {
                   {paymentSandbox && isPaymentPending(payment?.status) && !holdExpired ? (
                     <div className="mt-5 rounded-2xl border border-dashed border-gold/60 bg-gold-pale p-4 sm:p-5">
                       <p className="inline-flex items-center gap-2 text-[12px] font-bold text-gold-deep">
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                          science
-                        </span>
+                        <Icon name="science" size={16} />
                         <span>{t('payment.sandbox')}</span>
                       </p>
                       <p className="mt-1 text-[11px] leading-relaxed text-gold-deep/80">
@@ -1837,9 +1794,7 @@ export function BookingPage() {
                           <span>
                             {submitting ? t('common.sending') : t('payment.retry')}
                           </span>
-                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                            refresh
-                          </span>
+                          <Icon name="refresh" size={18} />
                         </button>
                       ) : null}
                       <button type="button" className="btn-outline" onClick={changePaymentMethod}>
@@ -1883,9 +1838,7 @@ export function BookingPage() {
                     <>
                       <div className="mt-7 flex flex-wrap gap-3">
                         <button type="button" className="btn-primary" onClick={downloadCalendar}>
-                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                            calendar_add_on
-                          </span>
+                          <Icon name="calendar_add_on" size={18} />
                           <span>{t('confirmation.addCalendar')}</span>
                         </button>
                         <button
@@ -1893,9 +1846,7 @@ export function BookingPage() {
                           className="btn-outline"
                           onClick={() => window.print()}
                         >
-                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                            print
-                          </span>
+                          <Icon name="print" size={18} />
                           <span>{t('confirmation.print')}</span>
                         </button>
                         <Link to="/" className="btn-outline">
@@ -1960,9 +1911,7 @@ export function BookingPage() {
                       onClick={() => goToStep(1)}
                       className="mt-2 inline-flex min-h-[36px] items-center gap-1 text-[11px] font-semibold text-gold-soft transition hover:text-white"
                     >
-                      <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                        edit_calendar
-                      </span>
+                      <Icon name="edit_calendar" size={14} />
                       <span>{t('booking.checkin')}</span>
                     </button>
                   ) : null}
@@ -2035,9 +1984,7 @@ export function BookingPage() {
                 ) : null}
                 {cancellationNotice ? (
                   <div className="mt-4 flex items-start gap-2 rounded-xl bg-gold-pale p-3 text-[11px] leading-relaxed text-gold-deep">
-                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                      event_available
-                    </span>
+                    <Icon name="event_available" size={16} />
                     <span>{cancellationNotice}</span>
                   </div>
                 ) : null}
@@ -2068,9 +2015,7 @@ export function BookingPage() {
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-forest-50 px-3 py-2 text-[12px] font-semibold text-forest">
               <span>{t('summary.details')}</span>
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                {mobileSummaryOpen ? 'expand_more' : 'expand_less'}
-              </span>
+              <Icon name={mobileSummaryOpen ? 'expand_more' : 'expand_less'} size={18} />
             </span>
           </button>
           {mobileSummaryOpen ? (

@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/prerender.mjs && node scripts/check_performance_budget.mjs",
+    "build": "node scripts/check_api_url.mjs && tsc --noEmit && vite build && node scripts/prerender.mjs && node scripts/check_performance_budget.mjs",
     "prerender": "node scripts/prerender.mjs",
     "generate:pwa-icons": "node scripts/generate-pwa-icons.mjs",
     "preview": "vite preview",
@@ -18,6 +18,7 @@
     "check:brand": "python ../scripts/check_brand.py",
     "check:motion": "node scripts/check_motion.mjs",
     "check:performance": "node scripts/check_performance_budget.mjs",
+    "check:api-url": "node scripts/check_api_url.mjs",
     "check": "npm run typecheck && npm run lint && npm run test:coverage && npm run check:motion && npm run check:brand",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",

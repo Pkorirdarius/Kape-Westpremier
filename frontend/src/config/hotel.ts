@@ -3,9 +3,10 @@
  *
  * Every value can be supplied at build time with a `VITE_HOTEL_*` variable;
  * the defaults below are the launch placeholders already rendered by the
- * current site and are all flagged for hotel confirmation. A rebrand must
- * therefore only require environment changes plus the translatable `brand.*`
- * strings in `src/i18n.ts` and the backend `HOTEL_*` / `HotelSetting` values.
+ * current site and stay flagged for hotel confirmation until the matching
+ * `VITE_HOTEL_*_CONFIRMED` value is set. A rebrand must therefore only require
+ * environment changes plus the translatable `brand.*` strings in `src/i18n.ts`
+ * and the backend `HOTEL_*` / `HotelSetting` values.
  * No component, page or test may hard-code a brand string.
  *
  * IMPORTANT — placeholders that still need hotel confirmation:
@@ -89,11 +90,11 @@ export interface BrandConfig {
    */
   needsConfirmation: {
     /** Address / town / map link — sources disagree (see header comment). */
-    location: true;
+    location: boolean;
     /** Phone numbers and email addresses. */
-    contact: true;
+    contact: boolean;
     /** Social profile URLs are generic placeholders. */
-    social: true;
+    social: boolean;
   };
 }
 
@@ -134,6 +135,20 @@ function hasEnv(env: EnvSource, key: string): boolean {
 function envValue(env: EnvSource, key: string, fallback: string): string {
   const value = env[key];
   return value === undefined || value.trim() === '' ? fallback : value.trim();
+}
+
+/** Confirmation flags fail closed: only an explicit true clears the flag. */
+function envConfirmed(env: EnvSource, key: string): boolean {
+  const value = env[key]?.trim().toLowerCase();
+  return value === '1' || value === 'true' || value === 'yes' || value === 'on';
+}
+
+function needsConfirmationFromEnv(env: EnvSource): BrandConfig['needsConfirmation'] {
+  return {
+    location: !envConfirmed(env, 'VITE_HOTEL_LOCATION_CONFIRMED'),
+    contact: !envConfirmed(env, 'VITE_HOTEL_CONTACT_CONFIRMED'),
+    social: !envConfirmed(env, 'VITE_HOTEL_SOCIAL_CONFIRMED'),
+  };
 }
 
 function socialsFromEnv(env: EnvSource): SocialLink[] {
@@ -209,11 +224,7 @@ export function hotelFromEnv(env: EnvSource): BrandConfig {
       gymName: envValue(env, 'VITE_HOTEL_GYM_NAME', DEFAULTS.gymName),
     },
     socials: socialsFromEnv(env),
-    needsConfirmation: {
-      location: true,
-      contact: true,
-      social: true,
-    },
+    needsConfirmation: needsConfirmationFromEnv(env),
   };
 }
 

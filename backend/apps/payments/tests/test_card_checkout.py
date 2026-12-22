@@ -49,19 +49,15 @@ def _signed_ipn(
     payload: dict,
     *,
     secret: str = SECRET,
-    use_path: bool = True,
-    header_secret: bool = False,
     signature: str | None = None,
 ):
+    """Post an IPN to the plain URL; auth comes only from the body HMAC."""
+
     body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     if signature is None:
         signature = hmac.new(secret.encode(), body.encode(), hashlib.sha256).hexdigest()
+    headers = {"HTTP_X_CALLBACK_SIGNATURE": signature} if signature else {}
     url = "/api/v1/payments/webhooks/card/ipn/"
-    if use_path:
-        url = f"{url}{secret}/"
-    headers = {"HTTP_X_CALLBACK_SIGNATURE": signature}
-    if header_secret:
-        headers["HTTP_X_CALLBACK_SECRET"] = secret
     return api.post(url, data=body, content_type="application/json", **headers)
 
 
@@ -149,18 +145,41 @@ def test_signed_ipn_settles_once_from_verified_status(
     ).exists()
 
 
-def test_ipn_secret_header_is_supported(api, booking_payload, settings, monkeypatch):
+def test_signed_ipn_needs_no_url_or_custom_secret_header(
+    api, booking_payload, settings, monkeypatch
+):
     settings.CARD_CALLBACK_SECRET = SECRET
     _reference, payment = _create_payment(api, booking_payload)
     _mock_status(monkeypatch, lambda item: _success_result(item))
 
     response = _signed_ipn(
-        api, _ipn_body(payment, NotificationId="notification-header"),
-        use_path=False,
-        header_secret=True,
+        api, _ipn_body(payment, NotificationId="notification-header")
     )
 
     assert response.status_code == 200
+    payment.refresh_from_db()
+    assert payment.status == Payment.Status.SUCCEEDED
+
+
+def test_ipn_secret_in_url_is_ignored(api, booking_payload, settings, monkeypatch):
+    """URL secrets are never used; IPN is an untrusted trigger when HMAC is off."""
+    settings.CARD_CALLBACK_SECRET = SECRET
+    settings.CARD_IPN_SIGNATURE_REQUIRED = False
+    _reference, payment = _create_payment(api, booking_payload)
+    calls = _mock_status(monkeypatch, lambda item: _success_result(item))
+    body = json.dumps(_ipn_body(payment), sort_keys=True, separators=(",", ":"))
+
+    response = api.post(
+        f"/api/v1/payments/webhooks/card/ipn/?secret={SECRET}",
+        data=body,
+        content_type="application/json",
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "accepted"}
+    # No signature was required; the IPN acted as a trigger and settlement came
+    # only from the server-side status query.
+    assert len(calls) == 1
     payment.refresh_from_db()
     assert payment.status == Payment.Status.SUCCEEDED
 
@@ -169,13 +188,14 @@ def test_ipn_secret_header_is_supported(api, booking_payload, settings, monkeypa
     "overrides",
     [
         {"signature": "deadbeef"},
-        {"use_path": False},  # no secret in path or header
+        {"signature": ""},  # no signature header at all
     ],
 )
-def test_unsigned_or_wrongly_signed_ipn_is_ignored(
+def test_unsigned_or_wrongly_signed_ipn_is_ignored_when_signature_required(
     api, booking_payload, settings, monkeypatch, overrides
 ):
     settings.CARD_CALLBACK_SECRET = SECRET
+    settings.CARD_IPN_SIGNATURE_REQUIRED = True
     _reference, payment = _create_payment(api, booking_payload)
     calls = _mock_status(monkeypatch, lambda item: _success_result(item))
 
@@ -244,6 +264,26 @@ def test_ipn_mismatch_is_flagged_and_refunded(
     assert expected in PaymentWebhookEvent.objects.get().error
     assert _security_events(payment, contains="card_status_mismatch").exists()
 
+
+def test_card_ipn_logs_do_not_leak_signature_or_secret(
+    api, booking_payload, settings, monkeypatch, caplog
+):
+    settings.CARD_CALLBACK_SECRET = SECRET
+    settings.CARD_IPN_SIGNATURE_REQUIRED = True
+    caplog.set_level("INFO")
+    _reference, payment = _create_payment(api, booking_payload)
+    calls = _mock_status(monkeypatch, lambda item: _success_result(item))
+
+    denied = _signed_ipn(api, _ipn_body(payment), signature="deadbeef")
+    accepted = _signed_ipn(api, _ipn_body(payment, NotificationId="notification-log"))
+
+    assert denied.status_code == 200
+    assert accepted.status_code == 200
+    assert len(calls) == 1
+    logs = caplog.text
+    assert SECRET not in logs
+    assert "deadbeef" not in logs
+    assert "X-Pesapal-Signature" not in logs
 
 def test_unknown_ipn_order_is_logged_without_touching_a_payment(
     api, booking_payload, settings, monkeypatch

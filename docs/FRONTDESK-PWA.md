@@ -23,7 +23,12 @@ diagnosis is:
    not a bearer token. If the Vercel origin is missing from
    `CSRF_TRUSTED_ORIGINS`, `POST /api/v1/staff/auth/login/` returns **403**
    with `CSRF Failed: Origin checking failed`.
-4. A 401/403 from `/staff/auth/me/` means “not signed in” / “no staff role”.
+4. Vercel and Render are different sites. With `SameSite=Lax`, Chrome will not
+   send the CSRF cookie back on the login POST, and Render logs show
+   `Forbidden (CSRF cookie not set.)` even though `/auth/csrf/` returned 200.
+   Set both `SESSION_COOKIE_SAMESITE=None` and `CSRF_COOKIE_SAMESITE=None`;
+   the backend automatically forces `Secure` for those cookies.
+5. A 401/403 from `/staff/auth/me/` means “not signed in” / “no staff role”.
    Production never creates demo users, so a named administrator must create
    the real staff account.
 
@@ -69,14 +74,22 @@ runners exceed the previous 800 KiB limit.
 ALLOWED_HOSTS=<backend host>,<custom domain if proxied>
 CORS_ALLOWED_ORIGINS=<vercel-origin>
 CSRF_TRUSTED_ORIGINS=<vercel-origin>
+SESSION_COOKIE_SAMESITE=None
+CSRF_COOKIE_SAMESITE=None
 SESSION_COOKIE_SECURE=true
 CSRF_COOKIE_SECURE=true
 SECURE_SSL_REDIRECT=true
 ```
 
+For rolling Vercel preview URLs, add `CORS_ALLOWED_ORIGIN_REGEXES` with a regex
+such as `^https://kalya-hotel-mangement-.*\.vercel\.app$`, and use
+`https://*.vercel.app` in `CSRF_TRUSTED_ORIGINS`. Django's CSRF wildcard matches
+subdomains; do **not** enable `CORS_ALLOW_ALL_ORIGINS` together with credentials.
+
 `CORS_ALLOW_CREDENTIALS` is already `True` in `backend/config/settings/base.py`.
-Do not add wildcard/`*` origins with credentials. If the hotel uses a custom
-domain as well as a `*.vercel.app` preview, list both exact origins.
+Do not enable `CORS_ALLOW_ALL_ORIGINS` with credentials. If both a custom domain
+and `*.vercel.app` previews need access, list the exact custom origin and add the
+preview regex above.
 
 ### CSP
 
@@ -180,6 +193,7 @@ another staff member.
 | “The front desk app cannot reach the hotel API” | `VITE_API_URL` missing or relative in the Vercel build; redeploy with the HTTPS backend URL. |
 | “We could not reach the hotel server” | Backend container down, DNS/TLS problem, or tablet offline. Try the URL in a browser tab. |
 | “This account does not have front desk access” | Account role is guest, or production demo users were disabled. Create a real front desk account. |
+| `Forbidden (CSRF cookie not set.)` in Render logs | Set `SESSION_COOKIE_SAMESITE=None` and `CSRF_COOKIE_SAMESITE=None` on the backend, then redeploy. |
 | `CSRF Failed` in network response | Add the exact Vercel origin to `CSRF_TRUSTED_ORIGINS` and redeploy backend. |
 | CORS error in console | Add the exact Vercel origin to `CORS_ALLOWED_ORIGINS` and redeploy backend. |
 | HTML shown where JSON was expected | SPA rewrite caught the API path; `VITE_API_URL` is wrong. |

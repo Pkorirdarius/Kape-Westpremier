@@ -1,8 +1,15 @@
-/** Deployment checks for the staff API. Public pages keep their existing fallback. */
+/** Deployment checks for the hotel API. Used by staff and guest surfaces. */
 
 import { API_BASE_URL } from './client';
 
-export type StaffApiConfigIssue = 'relative-api' | 'insecure-api' | null;
+export type ApiConfigIssue =
+  | 'relative-api'
+  | 'localhost-api'
+  | 'insecure-api'
+  | null;
+
+/** Kept as an alias so existing staff call sites do not need to change. */
+export type StaffApiConfigIssue = ApiConfigIssue;
 
 /**
  * Vercel sets `VERCEL=1` at build time. Preview URLs and custom domains are
@@ -16,23 +23,32 @@ export function isVercelDeployment(): boolean {
 }
 
 /**
- * A Vercel bundle with a relative API URL will be rewritten to the SPA shell
- * and return HTML 200. Same-origin reverse proxies (staging) and local preview
- * E2E builds may legitimately use `/api/v1`. An http:// backend from an
- * https:// site is blocked as mixed content everywhere in production.
+ * Deployment problems that break guest flows too. Production builds reject
+ * these outright (scripts/check_api_url.mjs); this is the runtime safety net.
+ * A same-origin `/api/v1` is allowed for reverse-proxy deployments and local
+ * preview builds; `staffApiConfigIssue` rejects it specifically on Vercel.
  */
+export function apiConfigIssue(
+  apiBaseUrl: string = API_BASE_URL,
+): ApiConfigIssue {
+  if (!import.meta.env.PROD) return null;
+  if (
+    apiBaseUrl.startsWith('http://localhost') ||
+    apiBaseUrl.startsWith('http://127.0.0.1')
+  ) {
+    return 'localhost-api';
+  }
+  if (apiBaseUrl.startsWith('http://')) return 'insecure-api';
+  return null;
+}
+
 export function staffApiConfigIssue(
   apiBaseUrl: string = API_BASE_URL,
   onVercel: boolean = isVercelDeployment(),
 ): StaffApiConfigIssue {
+  const issue = apiConfigIssue(apiBaseUrl);
+  if (issue) return issue;
   if (!import.meta.env.PROD) return null;
   if (onVercel && apiBaseUrl.startsWith('/')) return 'relative-api';
-  if (
-    apiBaseUrl.startsWith('http://') &&
-    !apiBaseUrl.startsWith('http://localhost') &&
-    !apiBaseUrl.startsWith('http://127.0.0.1')
-  ) {
-    return 'insecure-api';
-  }
   return null;
 }

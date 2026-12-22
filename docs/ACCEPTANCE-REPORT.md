@@ -1,11 +1,95 @@
-# Acceptance report — `feat/finish-frontend`
+# Acceptance report - feat/finish-frontend (addendum: fix/prod-readiness)
 
-**Audit date:** 14 November 2026; report updated 26 November 2026  
-**Branch under test:** `feat/finish-frontend` (code tip `e3035ee`; documentation finalized in the following commit). C7 work proceeded from `c5047d2`.  
-**Target:** `v0.1.0-rc1` release candidate (no merge, no production deploy)  
+**Original audit date:** 14 November 2026; original report updated 26 November 2026  
+**Original branch under test:** feat/finish-frontend (code tip e3035ee; documentation finalized in the following commit). C7 work proceeded from c5047d2.  
+**Production-readiness addendum:** fix/prod-readiness, branched from 3941530. Verified commits are listed in section 0 below; the final pushed commit and its CI run are recorded in docs/PR-PREP.md and the hand-off report.  
+**Target:** v0.1.0-rc1 release candidate (no merge, no production deploy)  
 **Scope:** prove the definition of done, close gaps, stage and package the release. No new guest features beyond the required C9 blog routes and E4 staff content-confirmation page. No UI redesign.
 
+## 0. Production-readiness addendum - fix/prod-readiness
+
+This section covers only the work added after the original feat/finish-frontend
+audit. The original sections below remain as the historical evidence for C7-C10,
+D1-D5 and E1-E5. Nothing in this addendum changes a UAT scenario result, closes
+a P0 item, or ticks a launch/security pre-launch checkbox: those remain signed
+off human gates.
+
+### 0.1 Commits verified on this branch (in order)
+
+| Commit | Work |
+| --- | --- |
+| `ca82f81` | Ignore staging and production .env files. |
+| `db11706` | Staging db service reads the same .env.staging as web/worker. |
+| `422a812` | Dockerignore files for root, backend and frontend build contexts. |
+| `d5553fd` | Patch vite/cross-spawn advisories. |
+| `25b00c3` | Defer prerendered icon markup; largest HTML back under budget. |
+| `094bb84` | Run CI on fix/** branches. |
+| `0c9b24e` | Pinned, non-root production backend image. |
+| `fcb5d42` | HSTS and hardening headers on Vercel. |
+| `2631c13` | API documentation toggle plus availability tests. |
+| `939db91` | Remove callback secrets from URLs. |
+| `d73e7be` | Reject invalid production VITE_API_URL at build and runtime. |
+| `d217228` | Self-host the six Unsplash-derived WebP photos with a source/licence note. |
+| `4103fb4` | Make VITE_HOTEL_*_CONFIRMED build-configurable. |
+| `13851a0` | Stabilise generated OpenAPI enum component names. |
+| `8de1364` | Harden callback auth: mandatory production M-Pesa allow-list, trusted-proxy/right-side XFF, optional Pesapal HMAC, legacy card webhook 410. |
+| `4801e91` | Align CI deploy-check env with the callback policy. |
+| `670413b` | Clarify callback IP/signature defaults in .env.example. |
+| `6ddbfa2` | Launch-checklist callback registration, proxy trust and C2 gates. |
+| `e24ac11` | Security notes for both callback designs, residual risks and accepted npm moderates. |
+| `aca7dc2` | Guarded manual deploy/rollback workflow and runbook. |
+| `0aacdaf` | .env.production.example covering every backend/frontend variable. |
+| `4573f64` | Staging smoke hand-off with sandbox inputs and unverifiable items. |
+
+The original numbered list from the request is not stored in the repository;
+`ca82f81`-`13851a0` map to items 1-14 as recorded above. Items 15-18 cannot be
+reconstructed from the branch history and are not claimed here.
+
+### 0.2 Checks re-run for this addendum
+
+| Check | Result |
+| --- | --- |
+| `python -m pytest -q apps/payments/tests` (backend/, USE_SQLITE=true) | **138 passed, 2 skipped** (the two Postgres-only row-lock tests). Includes spoofed XFF from an untrusted source, realistic multi-hop XFF through a trusted proxy, replay idempotency, wrong-amount rejection, log-redaction capture for M-Pesa and card callbacks, optional-HMAC card IPN and unknown-tracking-ID no-query behaviour. |
+| `python -m py_compile apps/payments/views.py apps/payments/production.py config/settings/{base,prod,staging}.py` | Passed. |
+| `python scripts/check_staging_stack.py` | Passed (all seven manifest/config files consistent). |
+| `python manage.py check --settings=config.settings.staging` | `System check identified no issues (0 silenced).` |
+| `docker compose -f docker-compose.staging.yml config --quiet` with a temporary .env.staging copied from the example | Exit 0; the temporary env file was deleted immediately. |
+| CI run [50636184918](https://github.com/Pkorirdarius/Kape-Westpremier/actions/runs/50636184918) on `13851a0` | Backend (Postgres), Frontend and Frontend E2E (Playwright) all **success**. |
+| CI run [50751788430](https://github.com/Pkorirdarius/Kape-Westpremier/actions/runs/50751788430) on `8de1364` | Backend failed because the deploy-check env still supplied legacy callback secrets; fixed in `4801e91`. |
+| CI run [50752280567](https://github.com/Pkorirdarius/Kape-Westpremier/actions/runs/50752280567) on `4801e91` and [50753732719](https://github.com/Pkorirdarius/Kape-Westpremier/actions/runs/50753732719) on `670413b` | All three jobs **success** on each exact commit. |
+
+The full backend suite, frontend `npm run check`/`npm run build` and the E2E
+suite are validated by the green three-job CI runs above; local SQLite figures
+for the older Phase 8 baseline are recorded in section 1. No live
+Daraja/Pesapal/SMTP call, deployed staging smoke, native Swahili review or UAT
+sign-off was run in this environment.
+
+### 0.3 C1 and C3 confirmations
+
+- **C1:** Python **3.14** is used by .python-version, both CI setup steps,
+  ops/backend.Dockerfile and ops/backend.production.Dockerfile (the latter
+  pinned by digest). backend/requirements*.txt pins no conflicting Python
+  version. No change was needed.
+- **C3:** frontend/public/images/LOCAL-IMAGE-SOURCES.md (committed in
+  `d217228`) records the Unsplash photo IDs and the licence
+  (<https://unsplash.com/license>). A diff from the base commit `3941530`
+  shows exactly six added binary files: `cafe-interior.webp`, `gym-hero.webp`,
+  `journal-coffee.webp`, `journal-garden.webp`, `journal-skyline.webp` and
+  `restaurant-interior.webp`, all under `frontend/public/images/`. No other
+  binary files were added.
+
+### 0.4 Known accepted dependency risk
+
+`npm audit` still reports moderate advisories in `glob`/`minimatch` through
+`vite-plugin-pwa` -> `workbox-build`. Per the recorded decision, these remain
+unresolved and `vite-plugin-pwa` is **not** downgraded: the chain is build-time
+only, no user-controlled glob input reaches it, and nothing ships to the
+browser or backend runtime. Revisit when the upstream chain is patched, if it
+becomes a runtime dependency, or if the advisory reaches high/critical. The
+same text is in docs/SECURITY.md and the PR description in docs/PR-PREP.md.
+
 Status legend:
+
 
 | Status | Meaning |
 | --- | --- |

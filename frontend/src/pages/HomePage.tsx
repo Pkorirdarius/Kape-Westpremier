@@ -7,6 +7,7 @@ import { whatsappHref } from '../config/hotel';
 import { useI18n } from '../i18n-context';
 import { useRooms } from '../lib/query/hooks';
 import { ROOMS } from '../types';
+import { Icon } from '../components/icons';
 import { AmenityIcon } from '../components/icons/AmenityIcon';
 import {
   ArrowRight,
@@ -216,6 +217,17 @@ const REVIEWS = [
     role: 'review.amina.role',
   },
 ];
+
+function GoogleLogo() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M23.5 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.55-5.17 3.55-8.87Z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.88-3c-1.08.72-2.45 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.95H1.26v3.09A12 12 0 0 0 12 24Z" />
+      <path fill="#FBBC05" d="M5.27 14.29a7.2 7.2 0 0 1 0-4.58V6.62H1.26a12 12 0 0 0 0 10.76l4.01-3.09Z" />
+      <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.6 4.58 1.79l3.44-3.44A11.98 11.98 0 0 0 12 0 12 12 0 0 0 1.26 6.62l4.01 3.09C6.22 6.87 8.87 4.76 12 4.76Z" />
+    </svg>
+  );
+}
 
 function Stars({ size = 15, className = '' }: { size?: number; className?: string }) {
   return (
@@ -596,6 +608,20 @@ export function HomePage() {
               <p className="eyebrow">{t('home.reviews.eyebrow')}</p>
               <h2 className="heading mt-4">{t('home.reviews.title')}</h2>
 
+              <div className="card-flat mt-8 inline-flex flex-col gap-3 p-5">
+                <div className="flex items-center gap-3">
+                  <GoogleLogo />
+                  <a
+                    href="https://www.google.com/search?q=West+Premier+Hotel+Westlands+Kapenguria+reviews"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="link-arrow text-[13px]"
+                  >
+                    <span>{t('home.reviews.link')}</span>
+                    <Icon name="open_in_new" size={16} aria-hidden="true" />
+                  </a>
+                </div>
+              </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

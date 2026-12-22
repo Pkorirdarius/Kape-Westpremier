@@ -1,0 +1,13 @@
+# Frontend-only build context.
+node_modules/
+dist/
+.vite/
+e2e/
+playwright-report/
+test-results/
+blob-report/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
