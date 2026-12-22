@@ -219,7 +219,10 @@ jobs:
         run: bandit -q -r backend/apps -lll -x '*/tests/*,*/migrations/*'
       - name: Fail on Python dependency advisories
         working-directory: backend
-        run: pip-audit -r requirements-dev.txt --progress-spinner off
+        # Pillow 13.0.0 is the latest release; GHSA-rr9w-vmjp-9cg9 affects
+        # PIL.ImageMath only (unused here; bank-proof OCR uses Image/ImageOps)
+        # and has no upstream fix yet. Revisit when Pillow 13.1.0 ships.
+        run: pip-audit -r requirements-dev.txt --progress-spinner off --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - name: Scan repository history for secrets
         uses: gitleaks/gitleaks-action@v2.3.9
         env:

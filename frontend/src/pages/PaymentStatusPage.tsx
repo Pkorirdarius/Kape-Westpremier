@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 
 import { HoneypotField } from '../components/HoneypotField';
+import { Icon } from '../components/icons';
 import { Link } from '../components/LocalizedLink';
 import { usePageMeta } from '../components/Page';
 import { HOTEL } from '../config/hotel';
@@ -395,9 +396,7 @@ export function PaymentStatusPage({ intent }: PaymentStatusPageProps) {
                     </div>
                   </div>
                   <p className="mt-3 inline-flex items-start gap-2 rounded-xl bg-sand/60 px-3 py-2 text-[11px] leading-relaxed text-muted">
-                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                      lock
-                    </span>
+                    <Icon name="lock" size={15} />
                     <span>{t('payment.check.contactHint')}</span>
                   </p>
                   <button type="submit" className="btn-primary mt-6" disabled={checking}>

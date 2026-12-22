@@ -22,6 +22,7 @@ import {
 } from '../lib/validation';
 import { todayISO } from '../utils';
 import { isPaymentFailed, isPaymentPending, isPaymentSucceeded } from './bookingFlow';
+import { Icon } from '../components/icons';
 
 const EQUIPMENT = [
   { key: 'cardio', icon: 'directions_run' },
@@ -245,9 +246,7 @@ export function GymPage() {
             <div className="mt-7 flex flex-wrap gap-3">
               <button type="button" className="btn-gold" onClick={openDialog}>
                 <span>{t('gym.bookDayPass')}</span>
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  arrow_forward
-                </span>
+                <Icon name="arrow_forward" size={18} />
               </button>
             </div>
             <div className="mt-7 flex flex-wrap gap-2">
@@ -257,9 +256,7 @@ export function GymPage() {
                 { icon: 'fitness_center', key: 'gym.dayFrom' },
               ].map((item) => (
                 <span key={item.key} className="pill bg-white/10 text-white ring-1 ring-white/15">
-                  <span className="material-symbols-outlined text-[14px] text-gold" aria-hidden="true">
-                    {item.icon}
-                  </span>
+                  <Icon name={item.icon} size={14} className="text-gold" />
                   <span>
                     {item.key === 'gym.dayFrom'
                       ? t('gym.dayFromValue', { price: priceLabel })
@@ -283,9 +280,7 @@ export function GymPage() {
           {EQUIPMENT.map((item) => (
             <div key={item.key} className="flex items-start gap-3">
               <span className="icon-tile h-10 w-10 rounded-xl bg-white">
-                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                  {item.icon}
-                </span>
+                <Icon name={item.icon} size={20} />
               </span>
               <div>
                 <p className="text-[13px] font-bold text-forest">{t(`gym.equipment.${item.key}`)}</p>
@@ -315,9 +310,7 @@ export function GymPage() {
               ))}
             </dl>
             <p className="mt-5 flex items-start gap-2 text-[11px] leading-relaxed text-muted">
-              <span className="material-symbols-outlined text-[16px] text-gold-deep" aria-hidden="true">
-                info
-              </span>
+              <Icon name="info" size={16} className="text-gold-deep" />
               <span>{t('gym.hours.note')}</span>
             </p>
           </div>
@@ -330,9 +323,7 @@ export function GymPage() {
               {CLASSES.map((item) => (
                 <div key={item.key} className="flex items-center gap-3 rounded-2xl bg-cream p-3">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-forest-50 text-forest">
-                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                      {item.icon}
-                    </span>
+                    <Icon name={item.icon} size={20} />
                   </span>
                   <div className="min-w-0">
                     <p className="text-[13px] font-bold text-forest">{t(`class.${item.key}`)}</p>
@@ -343,9 +334,7 @@ export function GymPage() {
             </div>
             <Link to="/contact?topic=classes" className="link-arrow mt-5 text-[13px]">
               <span>{t('gym.classes.cta')}</span>
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                arrow_forward
-              </span>
+              <Icon name="arrow_forward" size={16} />
             </Link>
           </div>
         </div>
@@ -369,18 +358,14 @@ export function GymPage() {
             className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white text-forest transition hover:border-forest/30"
             aria-label={t('common.close')}
           >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-              close
-            </span>
+            <Icon name="close" size={20} />
           </button>
         </div>
 
         {showQr && confirmedPass ? (
           <div className="p-5" role="status">
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-forest-50 text-forest">
-              <span className="material-symbols-outlined text-[30px]" aria-hidden="true">
-                check_circle
-              </span>
+              <Icon name="check_circle" size={30} />
             </span>
             <h3 className="heading-sm mt-4">{t('gym.dialog.successTitle')}</h3>
             <p className="mt-2 text-sm leading-relaxed text-muted">{t('gym.dialog.successText')}</p>
@@ -423,9 +408,7 @@ export function GymPage() {
             {gymStatus === 'pending_confirmation' ? (
               <>
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gold-pale text-gold-deep">
-                  <span className="material-symbols-outlined animate-pulse text-[30px]" aria-hidden="true">
-                    verified
-                  </span>
+                  <Icon name="verified" size={30} className="animate-pulse" />
                 </span>
                 <h3 className="heading-sm mt-4">{t('gym.pay.confirmationTitle')}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -435,7 +418,7 @@ export function GymPage() {
             ) : gymStatus === 'cancelled' ? (
               <>
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-700">
-                  <span className="material-symbols-outlined text-[30px]" aria-hidden="true">cancel</span>
+                  <Icon name="cancel" size={30} />
                 </span>
                 <h3 className="heading-sm mt-4">{t('gym.pay.cancelledTitle')}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted">{t('gym.pay.cancelledText')}</p>
@@ -443,7 +426,7 @@ export function GymPage() {
             ) : gymStatus === 'expired' ? (
               <>
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-700">
-                  <span className="material-symbols-outlined text-[30px]" aria-hidden="true">timer_off</span>
+                  <Icon name="timer_off" size={30} />
                 </span>
                 <h3 className="heading-sm mt-4">{t('gym.pay.expiredTitle')}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted">{t('gym.pay.expiredText')}</p>
@@ -451,9 +434,7 @@ export function GymPage() {
             ) : paymentFailed ? (
               <>
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-700">
-                  <span className="material-symbols-outlined text-[30px]" aria-hidden="true">
-                    error
-                  </span>
+                  <Icon name="error" size={30} />
                 </span>
                 <h3 className="heading-sm mt-4">{t('gym.pay.failedTitle')}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted">{t('gym.pay.failedText')}</p>
@@ -464,9 +445,7 @@ export function GymPage() {
             ) : (
               <>
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gold-pale text-gold-deep">
-                  <span className="material-symbols-outlined animate-pulse text-[30px]" aria-hidden="true">
-                    smartphone
-                  </span>
+                  <Icon name="smartphone" size={30} className="animate-pulse" />
                 </span>
                 <h3 className="heading-sm mt-4">{t('gym.pay.pendingTitle')}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted">
@@ -597,14 +576,10 @@ export function GymPage() {
                   ? t('common.sending')
                   : t('gym.dialog.submit')}
               </span>
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                arrow_forward
-              </span>
+              <Icon name="arrow_forward" size={18} />
             </button>
             <p className="flex items-start gap-2 text-[11px] leading-relaxed text-muted">
-              <span className="material-symbols-outlined text-[15px] text-forest" aria-hidden="true">
-                payments
-              </span>
+              <Icon name="payments" size={15} className="text-forest" />
               <span>{t('gym.dialog.noteValue', { price: priceLabel })}</span>
             </p>
           </form>

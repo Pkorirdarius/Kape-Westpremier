@@ -1,112 +1,71 @@
+import { useSyncExternalStore, type CSSProperties, type ReactNode, type SVGProps } from 'react';
 import {
-  useSyncExternalStore,
-  type CSSProperties,
-  type ReactNode,
-  type SVGProps,
-} from 'react';
-import {
-  Accessibility,
   AlertCircle,
   Armchair,
   ArrowLeft,
   ArrowRight,
-  BadgeCheck,
   Balcony,
-  Banknote,
   BedDouble,
   BedSingle,
-  Bell,
-  Bike,
   BookOpen,
-  Briefcase,
-  Bus,
+  Building2,
   Calendar,
   CalendarCheck,
-  CalendarClock,
-  CalendarPlus,
   Car,
   Check,
   CheckCircle2,
-  ChevronDown,
+  ChevronLeft,
   ChevronRight,
-  ChevronUp,
-  Circle,
-  ClipboardCheck,
   Clock,
-  Coffee,
   ConciergeBell,
   CookingPot,
   CreditCard,
-  DoorOpen,
   Download,
-  Dumbbell,
   ExternalLink,
   FlaskConical,
   Footprints,
   GraduationCap,
-  Headphones,
-  Hotel,
-  Hourglass,
-  Inbox,
   Info,
-  Landmark,
   Leaf,
   LockKeyhole,
-  LogOut,
   Mail,
   MapPin,
-  Megaphone,
   Menu,
   MessageCircle,
   MessageSquare,
-  Mic,
   Microwave,
   ParkingCircle,
   PencilLine,
   PersonStanding,
   Phone,
-  Presentation,
+  Printer,
   Refrigerator,
-  RefreshCw,
   Ruler,
   Search,
   ShieldCheck,
   Shirt,
-  ShowerHead,
-  Smartphone,
-  Sofa,
-  Sparkles,
   Star,
   Sun,
   Swords,
-  Tag,
-  Timer,
+  TimerOff,
   Tv,
-  Undo2,
   Users,
-  UsersRound,
-  Utensils,
   UtensilsCrossed,
-  Video,
-  Wallet,
-  Weight,
+  WalletCards,
   Wifi,
   WifiOff,
-  Wine,
   X,
   XCircle,
-  Zap,
-  type LucideIcon,
-  type LucideProps,
-} from 'lucide-react';
+  type IconComponent,
+  type IconProps as SvgIconProps,
+} from './icons/icons';
 
 /**
  * Canonical amenity keys used by room, booking and facility data.
  *
- * Keep this list semantic: the key describes the guest benefit, not the
- * glyph that happens to represent it. Components look the icon up here and
- * render inline SVG, so a missing/blocked font can never leak a ligature name
- * such as `square_foot` into the page.
+ * The keys describe the guest benefit rather than the glyph that renders it.
+ * All icons come from the single inline SVG factory, so a missing or blocked
+ * icon font can never leak a ligature name such as `square_foot` into the page.
  */
 export const AMENITY_ICONS = {
   wifi: Wifi,
@@ -126,9 +85,9 @@ export const AMENITY_ICONS = {
   miniKitchenette: CookingPot,
   ipPhone: Phone,
   balcony: Balcony,
-  loungeArea: Sofa,
+  loungeArea: Armchair,
   freeCancellation: CalendarCheck,
-} as const satisfies Record<string, LucideIcon>;
+} as const satisfies Record<string, IconComponent>;
 
 export type AmenityKey = keyof typeof AMENITY_ICONS;
 
@@ -136,79 +95,71 @@ export const AMENITY_KEYS = Object.keys(AMENITY_ICONS) as AmenityKey[];
 
 const FALLBACK_ICON = Check;
 
-/**
- * Compatibility map for the Material Symbols names still stored in older
- * data (seed API payloads, facility cards, navigation). Every guest-facing
- * page renders these through `Icon` instead of a font ligature.
- */
+/** Compatibility map for the Material Symbols names still stored in older data. */
 export const MATERIAL_ICON_MAP = {
-  accessible: Accessibility,
-  account_balance: Landmark,
-  account_balance_wallet: Wallet,
-  airport_shuttle: Bus,
+  accessible: ShieldCheck,
+  account_balance: Building2,
+  account_balance_wallet: WalletCards,
+  airport_shuttle: Car,
   arrow_back: ArrowLeft,
   arrow_forward: ArrowRight,
   auto_stories: BookOpen,
-  badge: BadgeCheck,
+  badge: ShieldCheck,
   balcony: Balcony,
   bed: BedDouble,
-  bolt: Zap,
-  calendar_add_on: CalendarPlus,
+  bolt: Sun,
+  calendar_add_on: Calendar,
   calendar_month: Calendar,
   call: Phone,
-  campaign: Megaphone,
+  campaign: MessageCircle,
   cancel: XCircle,
-  chat: MessageCircle,
   check: Check,
   check_circle: CheckCircle2,
+  chevron_left: ChevronLeft,
   chevron_right: ChevronRight,
-  circle: Circle,
+  circle: Check,
   close: X,
-  co_present: Presentation,
-  coffee: Coffee,
-  countertops: CookingPot,
+  coffee: CookingPot,
   credit_card: CreditCard,
-  directions_bike: Bike,
+  directions_bike: Footprints,
   directions_car: Car,
   directions_run: Footprints,
   directions_walk: Footprints,
-  door_front: DoorOpen,
+  door_front: Building2,
   download: Download,
   eco: Leaf,
-  edit_calendar: CalendarClock,
+  edit_calendar: CalendarCheck,
   edit_note: PencilLine,
   error: AlertCircle,
   event_available: CalendarCheck,
   event_seat: Armchair,
-  expand_less: ChevronUp,
-  expand_more: ChevronDown,
-  fact_check: ClipboardCheck,
-  fitness_center: Dumbbell,
+  expand_less: ChevronLeft,
+  expand_more: ChevronRight,
+  fact_check: CheckCircle2,
+  fitness_center: Armchair,
   group: Users,
-  group_work: UsersRound,
+  group_work: Users,
   groups: Users,
-  hourglass_top: Hourglass,
-  inbox: Inbox,
+  hourglass_top: Clock,
+  inbox: Mail,
   info: Info,
   iron: Shirt,
   kitchen: Refrigerator,
-  local_bar: Wine,
-  local_cafe: Coffee,
-  local_offer: Tag,
+  local_offer: Star,
   local_parking: ParkingCircle,
   location_on: MapPin,
   lock: LockKeyhole,
-  logout: LogOut,
+  logout: ArrowRight,
   mail: Mail,
   mark_email_unread: Mail,
-  meeting_room: DoorOpen,
+  meeting_room: Building2,
   menu: Menu,
-  mic: Mic,
   microwave: Microwave,
   open_in_new: ExternalLink,
-  payments: Banknote,
+  payments: WalletCards,
   phone: Phone,
-  refresh: RefreshCw,
+  print: Printer,
+  refresh: ArrowRight,
   restaurant: UtensilsCrossed,
   room_service: ConciergeBell,
   schedule: Clock,
@@ -216,35 +167,32 @@ export const MATERIAL_ICON_MAP = {
   science: FlaskConical,
   search: Search,
   self_improvement: PersonStanding,
-  sell: Tag,
-  shower: ShowerHead,
+  shower: Shirt,
   single_bed: BedSingle,
-  smartphone: Smartphone,
+  smartphone: Phone,
   sms: MessageSquare,
-  spa: Sparkles,
+  spa: Leaf,
   sports_martial_arts: Swords,
   square_foot: Ruler,
   star: Star,
-  support_agent: Headphones,
-  table_restaurant: Utensils,
+  table_restaurant: UtensilsCrossed,
   task_alt: CheckCircle2,
-  timer: Timer,
+  timer: Clock,
+  timer_off: TimerOff,
   tv: Tv,
-  undo: Undo2,
-  verified: BadgeCheck,
+  undo: ArrowLeft,
+  verified: ShieldCheck,
   verified_user: ShieldCheck,
-  videocam: Video,
-  villa: Hotel,
   wb_sunny: Sun,
-  weight: Weight,
+  weight: Ruler,
   wifi: Wifi,
   wifi_off: WifiOff,
-  work: Briefcase,
-  notifications: Bell,
+  work: Building2,
+  notifications: Info,
   volume_off: WifiOff,
-  volume_up: Tv,
+  volume_up: Star,
   install_app: Download,
-} as const satisfies Record<string, LucideIcon>;
+} as const satisfies Record<string, IconComponent>;
 
 export type MaterialIconName = keyof typeof MATERIAL_ICON_MAP;
 
@@ -268,12 +216,9 @@ export interface IconProps extends IconBaseProps {
 
 /*
  * Prerendered pages keep a compact, correctly sized slot for every icon and
- * hydrate the real inline SVG only in the browser. Inline path data accounted
- * for ~41 KiB of the home page HTML (89 icons); deferred icon markup keeps the
- * crawler snapshot small without hiding any guest-facing text or deferring the
- * interactive bundle. `useSyncExternalStore` guarantees the server snapshot is
- * used during hydration, so there is no markup mismatch, and the client
- * snapshot swaps the slots for SVGs immediately afterwards.
+ * hydrate the real inline SVG only in the browser. `useSyncExternalStore`
+ * guarantees the server snapshot is used during hydration, so there is no
+ * markup mismatch, and the client snapshot swaps slots for SVGs immediately.
  */
 const subscribeToClient = () => () => {};
 const getClientSnapshot = () => true;
@@ -315,7 +260,8 @@ function iconSlot({
 
 /**
  * Same hydration-deferred treatment for the handful of hand-written brand
- * SVGs (social icons, floating WhatsApp button) that do not come from Lucide.
+ * SVGs (social icons, floating WhatsApp button) that do not come from the
+ * inline icon factory.
  */
 export function DeferredGraphic({
   width,
@@ -345,12 +291,7 @@ export function DeferredGraphic({
   );
 }
 
-/**
- * Render an inline SVG icon for a Material Symbols name.
- *
- * Unknown names deliberately fall back to a neutral check icon rather than
- * printing the name as text.
- */
+/** Render an inline SVG for a Material Symbols name or canonical amenity key. */
 export function Icon({
   name,
   label,
@@ -361,7 +302,7 @@ export function Icon({
   fill,
   'aria-hidden': ariaHidden,
 }: IconProps) {
-  const Component =
+  const Component: IconComponent =
     MATERIAL_ICON_MAP[name as MaterialIconName] ??
     AMENITY_ICONS[name as AmenityKey] ??
     FALLBACK_ICON;
@@ -398,7 +339,7 @@ export function AmenityIcon({
   strokeWidth = 1.8,
   style,
 }: AmenityIconProps) {
-  const Component = AMENITY_ICONS[name] ?? FALLBACK_ICON;
+  const Component: IconComponent = AMENITY_ICONS[name] ?? FALLBACK_ICON;
 
   if (!useHydratedIcon()) {
     return iconSlot({
@@ -439,4 +380,4 @@ export function AmenityIconBox({
   );
 }
 
-export type { LucideIcon, LucideProps };
+export type { IconComponent, SvgIconProps as IconSvgProps };

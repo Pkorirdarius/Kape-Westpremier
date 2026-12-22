@@ -98,7 +98,7 @@ describe('RoomsPage', () => {
 
     const mainPhoto = superior.querySelector('img');
     expect(mainPhoto).toHaveAttribute('src', '/images/room-superior-2.webp');
-    expect(mainPhoto).toHaveAttribute('alt', /King bed with orthopedic mattress/i);
+    expect(mainPhoto?.getAttribute('alt')).toMatch(/King bed with orthopedic mattress/i);
   });
 
   it('does not leak Material icon ligature names into the page text', () => {
@@ -121,9 +121,8 @@ describe('RoomsPage', () => {
 
     const deluxe = roomArticle(container, 'deluxe');
     const feature = within(deluxe).getByText('Spacious room and bathroom');
-    const row = feature.parentElement;
-    expect(row).toHaveClass('leading-5');
-    expect(row?.parentElement?.querySelector('svg')).toBeTruthy();
+    expect(feature).toHaveClass('leading-5');
+    expect(feature.parentElement?.querySelector('svg')).toBeTruthy();
   });
 
   it('uses the same deduplicated room copy in Swahili', () => {

@@ -70,8 +70,9 @@ test.describe('Deluxe feature row layout', () => {
       const deluxe = page.locator('article#deluxe');
       const label = deluxe.getByText('Spacious room and bathroom', { exact: true });
       const row = label.locator('xpath=..');
-      const iconBox = row.locator('.amenity-icon-box');
+      const iconBox = row.locator('svg').first().locator('xpath=..');
 
+      await expect(label).toBeVisible();
       await expect(iconBox).toBeVisible();
       const [icon, text] = await Promise.all([
         iconBox.boundingBox(),
