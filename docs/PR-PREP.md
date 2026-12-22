@@ -1,6 +1,6 @@
 # Pull request preparation — `fix/prod-readiness`
 
-**Base:** `main` (branch point `3941530`). **Do not merge.** This is a
+**Base:** `main` (`origin/main` `e902663` merged by merge commit `f68f3ec`). **Do not merge.** This is a
 release-candidate branch: no merge to `main`, no tag and no production deploy
 are part of it. Hotel sign-off, UAT and the P0 checklist remain open.
 
@@ -21,9 +21,19 @@ the branch history and are not claimed.
 ## 2. PR description draft
 
 ```markdown
-Release-candidate hardening for the hotel site. No merge to main and no
-production deploy. All three CI jobs are green on the exact final commit
-(see link in the acceptance report / hand-off).
+Release-candidate hardening for the hotel site, merged with current `main`.
+No merge to `main` and no production deploy. Closes the engineering blockers
+from the audit that don't depend on the hotel; hotel-supplied content,
+credentials, UAT and the P0 checklist remain open.
+
+Verification on the final pushed commit:
+- `Backend (Postgres)`, `Frontend` and `Frontend E2E (Playwright)` are green,
+  along with `Security checks` (Bandit, pip-audit, gitleaks).
+- GitGuardian Security Checks is clean (no secrets detected).
+- CodeQL default setup reports no new alerts in code changed by this PR. The
+  ICS text-escaping alert was fixed properly with an RFC 5545 escaping helper
+  and unit tests (no suppression), and the redundant advanced CodeQL workflow
+  that conflicted with the repo's default setup was removed.
 
 ### Changes
 - Production cannot start with simulation flags, placeholder contact data or
@@ -41,9 +51,13 @@ production deploy. All three CI jobs are green on the exact final commit
 - Callback secrets no longer appear in URLs or logs; provider-side URL
   re-registration tasks are in docs/LAUNCH-CHECKLIST.md section 2.1.
 - Frontend production builds reject an absent/localhost/non-HTTPS
-  VITE_API_URL; content confirmation flags are build-configurable.
+  VITE_API_URL; content confirmation flags are build-configurable. Icons are
+  inline SVGs (no Material Symbols ligature leaks) and stay within the JS and
+  prerendered HTML budgets.
 - Guarded manual deploy/rollback workflow, production env template, staging
   smoke hand-off and both callback designs documented in docs/SECURITY.md.
+- `origin/main` merged by merge commit (no rebase); all 20 conflicts and
+  follow-up hardening decisions are logged in docs/MERGE-RESOLUTIONS.md.
 
 ### Accepted risk
 npm audit still reports moderate advisories in glob/minimatch via
@@ -51,6 +65,8 @@ vite-plugin-pwa -> workbox-build. Accepted, with no vite-plugin-pwa downgrade:
 build-time only, no user-controlled glob input, nothing shipped to the
 browser or backend runtime. Revisit when the upstream chain is patched, if it
 becomes a runtime dependency, or if the advisory reaches high/critical.
+pip-audit ignores GHSA-rr9w-vmjp-9cg9 (Pillow ImageMath, unused by the app and
+unfixed upstream).
 
 ### Still blocked
 Hotel-supplied address/map, email and socials; unconfirmed prices, claims,

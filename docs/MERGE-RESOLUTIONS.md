@@ -45,7 +45,8 @@ All 20 `git diff --diff-filter=U` entries are accounted for in the table above.
 
 - **Payments (auto-merged, no conflict):** `origin/main` added bank-transfer Phase 4, staff payment views, Jenga stub and payment refresh tests. The release branch's callback hardening is intact in `backend/apps/payments/views.py`: trusted-proxy XFF right-side parsing, `_callback_authorised`, `MPESA_ALLOWED_IPS`, payload/pending-payment checks, `throttle_scope="webhook"`, Pesapal `GetTransactionStatus` settlement re-query, and `410 Gone` legacy card webhook. Payment tests must be re-run after the merge.
 - **Settings (auto-merged, no conflict):** `backend/config/settings/base.py` kept `API_DOCS_ENABLED`, `ENUM_NAME_OVERRIDES`, `URL_FORMAT_OVERRIDE=None` and `MPESA_ALLOWED_IPS`; `backend/config/settings/prod.py` kept docs off by default, admin-only opt-in and `enforce_production_payment_settings`.
-- **CI (auto-merged, no conflict):** `.github/workflows/ci.yml` still triggers on `fix/**`; `main` changed the test step to include `--cov=apps.payments --cov-fail-under=85`, added `npm audit --audit-level=high`, and added a `security` job (Bandit/pip-audit/gitleaks). `.github/workflows/codeql.yml` arrived from `main` and runs for PRs targeting `main` (PR #10) as well as pushes to `main`/`feat/**`. A narrowly scoped `pip-audit --ignore-vuln GHSA-rr9w-vmjp-9cg9` was added after merge because Pillow 13.0.0 is the latest release with no upstream fix and the app never calls `PIL.ImageMath`.
+- **CI (auto-merged, no conflict):** `.github/workflows/ci.yml` still triggers on `fix/**`; `main` changed the test step to include `--cov=apps.payments --cov-fail-under=85`, added `npm audit --audit-level=high`, and added a `security` job (Bandit/pip-audit/gitleaks). A narrowly scoped `pip-audit --ignore-vuln GHSA-rr9w-vmjp-9cg9` was added after merge because Pillow 13.0.0 is the latest release with no upstream fix and the app never calls `PIL.ImageMath`.
+- **CodeQL workflow (post-merge deletion, CI-impacting):** `.github/workflows/codeql.yml` arrived from `main` as an advanced CodeQL configuration, but this repository has GitHub's **default CodeQL setup** enabled (the source of the original ICS alert and of PR #10's passing `CodeQL` check). GitHub rejects SARIF uploads from advanced setups while default setup is enabled ("CodeQL analyses from advanced configurations cannot be processed when the default setup is enabled"), so the advanced workflow's `analyze` step failed even after the alert was fixed. Removed the redundant advanced workflow; the repository's default setup continues to analyze pushes and PRs to `main`, including PR #10. Flagged here because this deletes a CI file introduced by `main`; no suppression of any CodeQL rule or alert was used.
 - **Deploy workflow (no change):** `.github/workflows/deploy.yml` was untouched by the merge; its manual fail-closed gate remains as on the release branch.
 
 ## Post-merge fixes
@@ -57,4 +58,10 @@ All 20 `git diff --diff-filter=U` entries are accounted for in the table above.
 
 ## Verification
 
-_Local checks preceded the final commit; CI/CodeQL results are recorded on the pushed commit below._
+Local checks on the merged tree (commit `fefa23e`, before the workflow/doc-only cleanup):
+
+- Backend: `python -m pytest -q --cov=apps.payments --cov-config=.coveragerc --cov-fail-under=85 --cov-report=term-missing:skip-covered` passed; targeted callback tests (`xff`, `spoof`, `replay`, `mismatched`, `log`, `capture`, `idempotency`, `amount`) passed; `makemigrations --check --dry-run` reported no changes; `check --deploy` exited 0 with one `drf_spectacular.W002` warning for `BankProofDownloadView`.
+- Frontend: `npm run check` (typecheck, lint, unit tests with coverage), `npm audit --audit-level=high`, `npm run build` with `VITE_API_URL=https://api.example.test/api/v1` (all performance budgets) and `CI=true npm run test:e2e` all passed.
+- Backend security: Bandit high-severity check passed; `pip-audit` passed with the single documented `GHSA-rr9w-vmjp-9cg9` ignore.
+
+GitHub CI/CodeQL results on the final pushed commit are recorded in `docs/PR-PREP.md`.
