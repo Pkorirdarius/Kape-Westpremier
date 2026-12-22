@@ -64,4 +64,9 @@ Local checks on the merged tree (commit `fefa23e`, before the workflow/doc-only 
 - Frontend: `npm run check` (typecheck, lint, unit tests with coverage), `npm audit --audit-level=high`, `npm run build` with `VITE_API_URL=https://api.example.test/api/v1` (all performance budgets) and `CI=true npm run test:e2e` all passed.
 - Backend security: Bandit high-severity check passed; `pip-audit` passed with the single documented `GHSA-rr9w-vmjp-9cg9` ignore.
 
-GitHub CI/CodeQL results on the final pushed commit are recorded in `docs/PR-PREP.md`.
+GitHub CI/CodeQL results on the pushed commit `44ce99d`: `Backend (Postgres)`,
+`Frontend`, `Frontend E2E (Playwright)`, `Security checks`, default-setup
+`CodeQL` ("No new alerts in code changed by this pull request") and
+`GitGuardian Security Checks` all passed. The repository's automatic Vercel
+preview deployment status is a separate external failure, not a GitHub Actions
+CI job. See `docs/PR-PREP.md` section 4 for run links.

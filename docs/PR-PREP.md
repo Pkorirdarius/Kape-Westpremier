@@ -100,3 +100,22 @@ No merge, tag or production deploy has been made. The release gate in
 `.github/workflows/deploy.yml` refuses to run while P0 items are open or UAT is
 unsigned unless an operator supplies the exact override string, which is
 recorded in the run summary.
+
+### Verified CI / code-scanning results
+
+On commit `44ce99d` (CI run
+https://github.com/Pkorirdarius/Kape-Westpremier/actions/runs/51132616255,
+plus push run https://github.com/Pkorirdarius/Kape-Westpremier/actions/runs/51132598055
+and dynamic PR #10 run https://github.com/Pkorirdarius/Kape-Westpremier/actions/runs/51132599176):
+
+- `Backend (Postgres)`: success
+- `Frontend`: success
+- `Frontend E2E (Playwright)`: success
+- `Security checks` (Bandit, pip-audit with the documented Pillow ignore, gitleaks): success
+- `CodeQL` (repository default setup): success — "No new alerts in code changed by this pull request"; dynamic `Analyze (python)`, `Analyze (javascript-typescript)` and `Analyze (actions)` also success
+- `GitGuardian Security Checks`: success — "No secrets detected ✅" (30 commits scanned)
+
+Unrelated external integration status: the repository's automatic Vercel
+preview deployment reports a failure on this commit (no Vercel CLI/project
+configuration changes were made here; it is not part of GitHub Actions CI).
+PR #10 remains open and unmerged; `mergeable: true`.
